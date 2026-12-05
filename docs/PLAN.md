@@ -1,6 +1,6 @@
 # Phase Plan
 
-This plan follows Section 13 of `docs/AGENT_GUIDE.md` and the design document's milestones. Phase 0 is complete; do not begin Phase 1 until the owner approves the Phase 0 package and resolves safety-affecting ambiguities. No medical content or external model integration is permitted by this plan.
+This plan follows Section 13 of `docs/AGENT_GUIDE.md` and the design document's milestones. Phase 0 is approved and Phase 1 Foundations is in progress. Phase 2 remains paused until the owner approves Phase 1. No medical content or external model integration is permitted by this plan.
 
 ## Phase 1 - Foundations
 
@@ -28,11 +28,11 @@ This plan follows Section 13 of `docs/AGENT_GUIDE.md` and the design document's 
 
 ## Phase 4 - Verification, chat and management
 
-**Deliverables:** medicine-box verification (F9), grounded chat and emergency banner (F10), saved-prescription/alarm management (F11), and shared voice input/output (F12). Resolve the Function 11 source mismatch before implementing the ambiguous portion.
+**Deliverables:** medicine-box verification (F9), grounded chat and emergency banner (F10), saved-prescription/alarm management (F11), and shared voice input/output (F12). Function 11 is owner-confirmed to cover both saved prescriptions and saved alarms; FR-12 retains its dose-log requirement and traces to both management screens.
 
 **Test strategy:** unit/contract tests for local data boundaries, match/expiry response handling, grounded-answer fallbacks and speech feature detection; component/E2E tests for typed fallback, banner behavior and data management; enforce INV-04 and INV-05. Red-flag tests require an owner-approved corpus; do not create or infer phrases. Provider tests use mocks only.
 
-**Exit:** INV-04/INV-05 suites pass, owner-approved red-flag corpus tests pass, and the Function 11 scope is resolved.
+**Exit:** INV-04/INV-05 suites pass and owner-approved red-flag corpus tests pass. The Function 11 scope is already resolved by the owner; implementation remains subject to the clinical-data boundary.
 
 ## Phase 5 - Hardening
 

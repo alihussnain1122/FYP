@@ -53,3 +53,20 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Start production app for Lighthouse
+        run: npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/rehbar-next-start.log 2>&1 &
+
+      - name: Wait for production app
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/rehbar-next-start.log
+          exit 1
+
+      - name: Run Lighthouse mobile audit
+        run: npm run lighthouse:mobile

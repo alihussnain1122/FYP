@@ -5,4 +5,5 @@ coverage
 package-lock.json
 docs/AGENT_GUIDE.md
 docs/spec/**
+docs/testing/lighthouse-mobile.html
 Rehbar_e_Sehat_Agent_Development_Guide.md

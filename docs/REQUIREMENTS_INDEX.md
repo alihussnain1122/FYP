@@ -33,21 +33,21 @@ Source: `docs/spec/design-document.pdf`. Page references below are PDF page numb
 
 ## Functional requirements
 
-| ID    | One-line description                                                                                                    | Source               |
-| ----- | ----------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| FR-01 | Allow capture or upload of a prescription photo or PDF.                                                                 | PDF p. 19, Table 2.2 |
-| FR-02 | Extract brand name, salt, quantity, frequency, food timing and duration as structured data.                             | PDF p. 19, Table 2.2 |
-| FR-03 | Run extraction several times and flag medicines whose runs disagree for user confirmation.                              | PDF p. 19, Table 2.2 |
-| FR-04 | Let the user review and correct flagged fields before confirmation.                                                     | PDF p. 19, Table 2.2 |
-| FR-05 | Check extracted prescriptions for duplicate active ingredients, interactions and implausible doses.                     | PDF p. 19, Table 2.2 |
-| FR-06 | Show every safety warning and its severity before confirmation is possible.                                             | PDF p. 19, Table 2.2 |
-| FR-07 | Create alarms only after explicit user confirmation of the schedule.                                                    | PDF p. 19, Table 2.2 |
-| FR-08 | Ring each due alarm with the saved medicine photo and spoken announcement, and support snooze.                          | PDF p. 19, Table 2.2 |
-| FR-09 | Let the user scan a medicine box and report saved-medicine match and expiry status.                                     | PDF p. 19, Table 2.2 |
-| FR-10 | Answer only from saved user data and show a Rescue 1122 emergency banner for red-flag symptoms.                         | PDF p. 19, Table 2.2 |
-| FR-11 | Keep prescription images, alarms and chat history on-device, with no server database storage.                           | PDF p. 19, Table 2.2 |
+| ID    | One-line description                                                                                                                                          | Source                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| FR-01 | Allow capture or upload of a prescription photo or PDF.                                                                                                       | PDF p. 19, Table 2.2                        |
+| FR-02 | Extract brand name, salt, quantity, frequency, food timing and duration as structured data.                                                                   | PDF p. 19, Table 2.2                        |
+| FR-03 | Run extraction several times and flag medicines whose runs disagree for user confirmation.                                                                    | PDF p. 19, Table 2.2                        |
+| FR-04 | Let the user review and correct flagged fields before confirmation.                                                                                           | PDF p. 19, Table 2.2                        |
+| FR-05 | Check extracted prescriptions for duplicate active ingredients, interactions and implausible doses.                                                           | PDF p. 19, Table 2.2                        |
+| FR-06 | Show every safety warning and its severity before confirmation is possible.                                                                                   | PDF p. 19, Table 2.2                        |
+| FR-07 | Create alarms only after explicit user confirmation of the schedule.                                                                                          | PDF p. 19, Table 2.2                        |
+| FR-08 | Ring each due alarm with the saved medicine photo and spoken announcement, and support snooze.                                                                | PDF p. 19, Table 2.2                        |
+| FR-09 | Let the user scan a medicine box and report saved-medicine match and expiry status.                                                                           | PDF p. 19, Table 2.2                        |
+| FR-10 | Answer only from saved user data and show a Rescue 1122 emergency banner for red-flag symptoms.                                                               | PDF p. 19, Table 2.2                        |
+| FR-11 | Keep prescription images, alarms and chat history on-device, with no server database storage.                                                                 | PDF p. 19, Table 2.2                        |
 | FR-12 | Log each dose as taken, missed or snoozed; owner-approved interpretation also traces FR-12 to Function 11 management of saved alarms and saved prescriptions. | PDF p. 19, Table 2.2; owner decision PH0-06 |
-| FR-13 | Fine-tune the extraction model on the 1,000-image research dataset and evaluate it with the existing per-field harness. | PDF p. 19, Table 2.2 |
+| FR-13 | Fine-tune the extraction model on the 1,000-image research dataset and evaluate it with the existing per-field harness.                                       | PDF p. 19, Table 2.2                        |
 
 ## Non-functional requirements
 
