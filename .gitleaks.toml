@@ -1,0 +1,14 @@
+title = "Rehbar e Sehat secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore generated build and test output."
+paths = [
+  '''(^|/)\.next/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)coverage/''',
+  '''(^|/)playwright-report/''',
+  '''(^|/)test-results/''',
+]

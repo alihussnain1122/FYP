@@ -1,0 +1,8 @@
+{
+  "name": "Rehbar e Sehat",
+  "short_name": "Rehbar e Sehat",
+  "start_url": "/",
+  "display": "standalone",
+  "lang": "ur",
+  "dir": "rtl"
+}
