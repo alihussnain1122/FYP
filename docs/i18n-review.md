@@ -6,95 +6,191 @@ English strings are draft English equivalents of Urdu wireframe copy or guide-de
 
 ## needs_review
 
-| Key                              | Source                        | Review note                                                                     |
-| -------------------------------- | ----------------------------- | ------------------------------------------------------------------------------- |
-| `brand`                          | FYP-W01, PDF p. 96            | Check the brand spelling/diacritic against the approved logo.                   |
-| `homeDescription`                | FYP-W01, PDF p. 96            | Small wireframe text; verify exact wording and punctuation.                     |
-| `navigationLabel`                | Component library             | New accessible navigation name; fluent review required.                         |
-| `listening`                      | Voice control                 | New speech-state label; fluent review required.                                 |
-| `processing`                     | Voice control                 | New speech-state label; fluent review required.                                 |
-| `speaking`                       | Voice control                 | New speech-state label; fluent review required.                                 |
-| `tileScan`                       | FYP-W01, PDF p. 96            | Confirm transcription and verb form.                                            |
-| `tilePrescriptions`              | FYP-W01, PDF p. 96            | Confirm exact wireframe wording.                                                |
-| `tileAsk`                        | FYP-W01, PDF p. 96            | Confirm exact wireframe wording.                                                |
-| `tileAlarms`                     | FYP-W01, PDF p. 96            | Confirm exact spelling and pluralization.                                       |
-| `emptyPrescriptions`             | FYP-W07, PDF p. 98            | Small empty-state copy; verify exact words.                                     |
-| `emptyAlarms`                    | FYP-W06, PDF p. 98            | Small empty-state copy; verify exact words.                                     |
-| `language`                       | Profile design gap            | New control label; approve because no Profile wireframe exists.                 |
-| `installTitle`                   | Profile design gap            | New install guide copy; fluent review required.                                 |
-| `installAction`                  | Profile design gap            | New Android install action; fluent review required.                             |
-| `iosInstallStepOne`              | Profile design gap            | New iOS installation instruction; verify Share-sheet wording.                   |
-| `iosInstallStepTwo`              | Profile design gap            | New iOS installation instruction; verify platform wording.                      |
-| `updateAvailable`                | PWA update flow               | New service-worker update message; fluent review required.                      |
-| `updateAction`                   | PWA update flow               | New service-worker update action; fluent review required.                       |
-| `updateError`                    | PWA update flow               | New service-worker error message; fluent review required.                       |
-| `installManual`                  | Profile design gap            | New browser-menu instruction; fluent review required.                           |
-| `installed`                      | Profile design gap            | New installed-state message; fluent review required.                            |
-| `installError`                   | Profile design gap            | New install error message; fluent review required.                              |
-| `serviceWorkerError`             | PWA fallback                  | New service-worker error message; fluent review required.                       |
-| `skipToContent`                  | Accessibility control         | New accessibility label; fluent review required.                                |
-| `confirmDialogDescription`       | Component library             | New confirmation dialog copy; fluent review required.                           |
-| `toastSaved`                     | Component library             | New confirmation feedback; fluent review required.                              |
-| `doctorPharmacist`               | Pictogram set v1              | Verify the professional-title wording before use.                               |
-| `speechUnavailable`              | Speech fallback               | New browser capability message; fluent review required.                         |
-| `speechInputError`               | Speech fallback               | New recognition error message; fluent review required.                          |
-| `speechOutputError`              | Speech fallback               | New playback fallback message; fluent review required.                          |
-| `typeInstead`                    | Speech fallback               | New typed-input fallback label; fluent review required.                         |
-| `listen`                         | FYP-W08, PDF p. 99            | Verify against the small playback control label.                                |
-| `timeEvening`                    | Pictogram set v1              | Not shown as a FYP-W05 slot; approve terminology before use.                    |
-| `foodBefore`                     | Pictogram set v1              | Custom pictogram label; approve terminology.                                    |
-| `foodAfter`                      | Pictogram set v1              | Custom pictogram label; approve terminology.                                    |
-| `foodWith`                       | Pictogram set v1              | Custom pictogram label; approve terminology.                                    |
-| `formTablet`                     | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `formCapsule`                    | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `formSyrup`                      | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `formInjection`                  | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `formDrops`                      | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `formOintment`                   | Pictogram set v1              | Custom medicine-form label; approve terminology.                                |
-| `statusInformation`              | Component library             | New reusable state label; fluent review required.                               |
-| `statusCaution`                  | Component library             | New reusable state label; fluent review required.                               |
-| `statusDanger`                   | Component library             | New reusable state label; fluent review required.                               |
-| `confirm`                        | FYP-W03/FYP-W05               | Verify exact button wording from the screen images.                             |
-| `cancel`                         | FYP-W03/FYP-W05               | Verify exact back/cancel wording.                                               |
-| `edit`                           | FYP-W05/FYP-W06               | Verify exact action wording.                                                    |
-| `delete`                         | FYP-W07                       | Verify exact action wording.                                                    |
-| `details`                        | FYP-W07                       | Verify exact action wording.                                                    |
-| `scanNew`                        | FYP-W07                       | Verify exact action wording.                                                    |
-| `camera`                         | FYP-W02                       | Verify accessible label wording.                                                |
-| `microphone`                     | FYP-W08                       | Verify accessible label wording.                                                |
-| `speaker`                        | FYP-W08                       | Verify accessible label wording.                                                |
-| `medicineBox`                    | Pictogram set v1              | Verify standard Urdu term for the medicine package.                             |
-| `defaultMedicine`                | Figure B.22                   | Verify label for the default medicine pictogram.                                |
-| `doseCount`                      | Component library             | New pictogram label; fluent review required.                                    |
-| `emergency`                      | Component library             | Verify wording before use in the emergency pictogram.                           |
-| `storageError`                   | IndexedDB locale persistence  | New error message; fluent review required.                                      |
-| `capturePreviewAlt`              | Phase 2 capture UI            | New image description; confirm natural Urdu wording.                            |
-| `captureClear`                   | Phase 2 capture UI            | New clarity result; fluent review required.                                     |
-| `captureUnclear`                 | Phase 2 capture UI            | New clarity result; fluent review required.                                     |
-| `captureRetake`                  | Phase 2 capture UI            | New retake action; verify natural wording.                                      |
-| `captureRetakeSpoken`            | F2 clarity loop               | Spoken retake instruction drafted for this flow; review for clarity.            |
-| `captureTooLarge`                | F2 file validation            | New file-size error; fluent review required.                                    |
-| `captureUnsupported`             | F2 file validation            | New file-type error; fluent review required.                                    |
-| `captureCouldNotProcess`         | F2 preprocessing              | New processing error; fluent review required.                                   |
-| `capturePreparing`               | F2 preprocessing              | New progress status; fluent review required.                                    |
-| `captureFileLimit`               | F2 file validation            | New size-limit explanation; verify number formatting.                           |
-| `captureStorageError`            | F2 temporary local storage    | New IndexedDB error; fluent review required.                                    |
-| `extractStart`                   | F3 extraction action          | New action label; fluent review required.                                       |
-| `extractProgressTitle`           | F3 progress UI                | New progress heading; fluent review required.                                   |
-| `extractStage_received`          | F3 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_preprocessing`     | F3 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_run_1`             | F3 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_run_2`             | F3 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_run_3`             | F3 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_voting`            | F4 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractStage_safety`            | F5 progress UI                | New stage announcement; fluent review required.                                 |
-| `extractError_model_unavailable` | F3 offline path               | New service-availability message; fluent review required.                       |
-| `extractError_retake_photo`      | F3 retake path                | New extraction retake message; fluent review required.                          |
-| `extractError_invalid_image`     | F2/F3 validation              | New validation error; fluent review required.                                   |
-| `extractError_too_large`         | F2/F3 file validation         | New size error; fluent review required.                                         |
-| `extractError_rate_limited`      | F3 abuse protection           | New rate-limit message; fluent review required.                                 |
-| `extractError_internal`          | F3 error path                 | New generic processing message; fluent review required.                         |
-| `safetyNotChecked`               | INV-10, pending clinical data | Required safety limitation copy; verify it clearly says no check was completed. |
-| `extractComplete`                | F3 completion status          | New completion message; fluent review required.                                 |
-| `extractUnknownField`            | INV-02 unknown values         | New unknown-value label; fluent review required.                                |
-| `extractNoItems`                 | F3 empty result               | New empty-result message; confirm it does not imply medical advice.             |
+| Key                              | Source                         | Review note                                                                            |
+| -------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------- |
+| `brand`                          | FYP-W01, PDF p. 96             | Check the brand spelling/diacritic against the approved logo.                          |
+| `homeDescription`                | FYP-W01, PDF p. 96             | Small wireframe text; verify exact wording and punctuation.                            |
+| `navigationLabel`                | Component library              | New accessible navigation name; fluent review required.                                |
+| `listening`                      | Voice control                  | New speech-state label; fluent review required.                                        |
+| `processing`                     | Voice control                  | New speech-state label; fluent review required.                                        |
+| `speaking`                       | Voice control                  | New speech-state label; fluent review required.                                        |
+| `tileScan`                       | FYP-W01, PDF p. 96             | Confirm transcription and verb form.                                                   |
+| `tilePrescriptions`              | FYP-W01, PDF p. 96             | Confirm exact wireframe wording.                                                       |
+| `tileAsk`                        | FYP-W01, PDF p. 96             | Confirm exact wireframe wording.                                                       |
+| `tileAlarms`                     | FYP-W01, PDF p. 96             | Confirm exact spelling and pluralization.                                              |
+| `emptyPrescriptions`             | FYP-W07, PDF p. 98             | Small empty-state copy; verify exact words.                                            |
+| `emptyAlarms`                    | FYP-W06, PDF p. 98             | Small empty-state copy; verify exact words.                                            |
+| `language`                       | Profile design gap             | New control label; approve because no Profile wireframe exists.                        |
+| `installTitle`                   | Profile design gap             | New install guide copy; fluent review required.                                        |
+| `installAction`                  | Profile design gap             | New Android install action; fluent review required.                                    |
+| `iosInstallStepOne`              | Profile design gap             | New iOS installation instruction; verify Share-sheet wording.                          |
+| `iosInstallStepTwo`              | Profile design gap             | New iOS installation instruction; verify platform wording.                             |
+| `updateAvailable`                | PWA update flow                | New service-worker update message; fluent review required.                             |
+| `updateAction`                   | PWA update flow                | New service-worker update action; fluent review required.                              |
+| `updateError`                    | PWA update flow                | New service-worker error message; fluent review required.                              |
+| `installManual`                  | Profile design gap             | New browser-menu instruction; fluent review required.                                  |
+| `installed`                      | Profile design gap             | New installed-state message; fluent review required.                                   |
+| `installError`                   | Profile design gap             | New install error message; fluent review required.                                     |
+| `serviceWorkerError`             | PWA fallback                   | New service-worker error message; fluent review required.                              |
+| `skipToContent`                  | Accessibility control          | New accessibility label; fluent review required.                                       |
+| `confirmDialogDescription`       | Component library              | New confirmation dialog copy; fluent review required.                                  |
+| `toastSaved`                     | Component library              | New confirmation feedback; fluent review required.                                     |
+| `doctorPharmacist`               | Pictogram set v1               | Verify the professional-title wording before use.                                      |
+| `speechUnavailable`              | Speech fallback                | New browser capability message; fluent review required.                                |
+| `speechInputError`               | Speech fallback                | New recognition error message; fluent review required.                                 |
+| `speechOutputError`              | Speech fallback                | New playback fallback message; fluent review required.                                 |
+| `typeInstead`                    | Speech fallback                | New typed-input fallback label; fluent review required.                                |
+| `listen`                         | FYP-W08, PDF p. 99             | Verify against the small playback control label.                                       |
+| `timeEvening`                    | Pictogram set v1               | Not shown as a FYP-W05 slot; approve terminology before use.                           |
+| `foodBefore`                     | Pictogram set v1               | Custom pictogram label; approve terminology.                                           |
+| `foodAfter`                      | Pictogram set v1               | Custom pictogram label; approve terminology.                                           |
+| `foodWith`                       | Pictogram set v1               | Custom pictogram label; approve terminology.                                           |
+| `formTablet`                     | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `formCapsule`                    | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `formSyrup`                      | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `formInjection`                  | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `formDrops`                      | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `formOintment`                   | Pictogram set v1               | Custom medicine-form label; approve terminology.                                       |
+| `statusInformation`              | Component library              | New reusable state label; fluent review required.                                      |
+| `statusCaution`                  | Component library              | New reusable state label; fluent review required.                                      |
+| `statusDanger`                   | Component library              | New reusable state label; fluent review required.                                      |
+| `confirm`                        | FYP-W03/FYP-W05                | Verify exact button wording from the screen images.                                    |
+| `cancel`                         | FYP-W03/FYP-W05                | Verify exact back/cancel wording.                                                      |
+| `edit`                           | FYP-W05/FYP-W06                | Verify exact action wording.                                                           |
+| `delete`                         | FYP-W07                        | Verify exact action wording.                                                           |
+| `details`                        | FYP-W07                        | Verify exact action wording.                                                           |
+| `scanNew`                        | FYP-W07                        | Verify exact action wording.                                                           |
+| `camera`                         | FYP-W02                        | Verify accessible label wording.                                                       |
+| `microphone`                     | FYP-W08                        | Verify accessible label wording.                                                       |
+| `speaker`                        | FYP-W08                        | Verify accessible label wording.                                                       |
+| `medicineBox`                    | Pictogram set v1               | Verify standard Urdu term for the medicine package.                                    |
+| `defaultMedicine`                | Figure B.22                    | Verify label for the default medicine pictogram.                                       |
+| `doseCount`                      | Component library              | New pictogram label; fluent review required.                                           |
+| `emergency`                      | Component library              | Verify wording before use in the emergency pictogram.                                  |
+| `storageError`                   | IndexedDB locale persistence   | New error message; fluent review required.                                             |
+| `capturePreviewAlt`              | Phase 2 capture UI             | New image description; confirm natural Urdu wording.                                   |
+| `captureClear`                   | Phase 2 capture UI             | New clarity result; fluent review required.                                            |
+| `captureUnclear`                 | Phase 2 capture UI             | New clarity result; fluent review required.                                            |
+| `captureRetake`                  | Phase 2 capture UI             | New retake action; verify natural wording.                                             |
+| `captureRetakeSpoken`            | F2 clarity loop                | Spoken retake instruction drafted for this flow; review for clarity.                   |
+| `captureTooLarge`                | F2 file validation             | New file-size error; fluent review required.                                           |
+| `captureUnsupported`             | F2 file validation             | New file-type error; fluent review required.                                           |
+| `captureCouldNotProcess`         | F2 preprocessing               | New processing error; fluent review required.                                          |
+| `capturePreparing`               | F2 preprocessing               | New progress status; fluent review required.                                           |
+| `captureFileLimit`               | F2 file validation             | New size-limit explanation; verify number formatting.                                  |
+| `captureStorageError`            | F2 temporary local storage     | New IndexedDB error; fluent review required.                                           |
+| `extractStart`                   | F3 extraction action           | New action label; fluent review required.                                              |
+| `extractProgressTitle`           | F3 progress UI                 | New progress heading; fluent review required.                                          |
+| `extractStage_received`          | F3 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_preprocessing`     | F3 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_run_1`             | F3 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_run_2`             | F3 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_run_3`             | F3 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_voting`            | F4 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractStage_safety`            | F5 progress UI                 | New stage announcement; fluent review required.                                        |
+| `extractError_model_unavailable` | F3 offline path                | New service-availability message; fluent review required.                              |
+| `extractError_retake_photo`      | F3 retake path                 | New extraction retake message; fluent review required.                                 |
+| `extractError_invalid_image`     | F2/F3 validation               | New validation error; fluent review required.                                          |
+| `extractError_too_large`         | F2/F3 file validation          | New size error; fluent review required.                                                |
+| `extractError_rate_limited`      | F3 abuse protection            | New rate-limit message; fluent review required.                                        |
+| `extractError_internal`          | F3 error path                  | New generic processing message; fluent review required.                                |
+| `safetyNotChecked`               | INV-10, pending clinical data  | Required safety limitation copy; verify it clearly says no check was completed.        |
+| `extractComplete`                | F3 completion status           | New completion message; fluent review required.                                        |
+| `extractUnknownField`            | INV-02 unknown values          | New unknown-value label; fluent review required.                                       |
+| `extractNoItems`                 | F3 empty result                | New empty-result message; confirm it does not imply medical advice.                    |
+| `reviewFieldReviewed`            | F6 review                      | New confidence-resolution checkbox; fluent review required.                            |
+| `reviewSafetyChecked`            | F6 safety result               | New status copy; confirm it does not imply a guarantee of safety.                      |
+| `reviewEditByVoice`              | F6 review                      | New voice-edit action; fluent review required.                                         |
+| `reviewVoiceFoodTimingError`     | F6 voice edit                  | New recognition prompt; verify the three food-timing options are clear.                |
+| `prescriptionListDescription`    | FYP-W07, PDF p. 98             | Verify against the wireframe supporting line.                                          |
+| `prescriptionSavedSection`       | FYP-W07, PDF p. 98             | Verify exact section heading.                                                          |
+| `prescriptionRecordsCount`       | FYP-W07, PDF p. 98             | Confirm count wording and numeral presentation.                                        |
+| `prescriptionNumber`             | FYP-W07, PDF p. 98             | Verify label and numbering direction.                                                  |
+| `prescriptionStatusSaved`        | FYP-W07, PDF p. 98             | Verify status-chip wording.                                                            |
+| `prescriptionDateLabel`          | FYP-W07, PDF p. 98             | New label around a captured date; fluent review required.                              |
+| `prescriptionDetails`            | FYP-W07, PDF p. 98             | Verify action wording against the wireframe.                                           |
+| `prescriptionDelete`             | FYP-W07, PDF p. 98             | Verify action wording against the wireframe.                                           |
+| `prescriptionNewScan`            | FYP-W07, PDF p. 98             | Verify main action wording against the wireframe.                                      |
+| `prescriptionPrivacyNotice`      | FYP-W07, PDF p. 98             | Verify exact notice text.                                                              |
+| `prescriptionDeleteTitle`        | F6/FYP-W07                     | New confirmation dialog; fluent review required.                                       |
+| `prescriptionDeleteDescription`  | F6/FYP-W07                     | New explanation of alarm/photo deletion and retained dose history; verify clarity.     |
+| `prescriptionDeleteConfirm`      | FYP-W07                        | New destructive-action confirmation label; fluent review required.                     |
+| `prescriptionDeleteCancel`       | FYP-W07                        | New dialog cancel label; fluent review required.                                       |
+| `prescriptionDeleting`           | FYP-W07                        | New progress status; fluent review required.                                           |
+| `prescriptionDeleteError`        | FYP-W07                        | New storage error; fluent review required.                                             |
+| `prescriptionStorageError`       | FYP-W07                        | New local-storage error; fluent review required.                                       |
+| `prescriptionDetailUnavailable`  | FYP-W07                        | New missing-record error; fluent review required.                                      |
+| `prescriptionLoading`            | FYP-W07                        | New loading status; fluent review required.                                            |
+| `prescriptionSearchNoResults`    | FYP-W07                        | New search result state; fluent review required.                                       |
+| `prescriptionSafetyNotChecked`   | INV-10/F6/FYP-W07              | Verify that it clearly means safety was not assessed.                                  |
+| `prescriptionBack`               | FYP-W07                        | New navigation label; fluent review required.                                          |
+| `prescriptionMedicineList`       | FYP-W07                        | New detail-section heading; fluent review required.                                    |
+| `prescriptionNoMedicineDetails`  | FYP-W07                        | New empty state; fluent review required.                                               |
+| `prescriptionCreateAlarms`       | F7/FYP-W07                     | New action; verify it implies alarms are created only from confirmed data.             |
+| `alarmRemoveBoxPhoto`            | F7 optional medicine-box photo | New photo-removal action; fluent review required.                                      |
+| `alarmAudioUnavailable`          | F8 audio fallback              | New fallback message; verify it distinguishes unavailable speech and chime.            |
+| `reviewSafetyWarning`            | F6 review                      | New warning heading; verify severity and clinical meaning remain explicit.             |
+| `reviewAcknowledgeWarning`       | F6 review                      | New high-severity acknowledgement action; fluent review required.                      |
+| `reviewWarningAcknowledged`      | F6 review                      | New acknowledgement state; fluent review required.                                     |
+| `reviewAcknowledgeSafety`        | INV-10/F6                      | New tap acknowledgement for unchecked safety; verify it does not imply a clean result. |
+| `reviewSafetyAcknowledged`       | INV-10/F6                      | New acknowledgement state; fluent review required.                                     |
+| `reviewReject`                   | F6 review                      | New reject-and-return action; verify it communicates discard behavior.                 |
+| `reviewViewPrescription`         | F6 review                      | New image disclosure label; fluent review required.                                    |
+| `reviewDraftUnavailable`         | F6 review                      | New missing-draft error; fluent review required.                                       |
+| `reviewStorageError`             | F6 local storage               | New storage error; fluent review required.                                             |
+| `reviewRejectError`              | F6 local storage               | New rejection error; fluent review required.                                           |
+| `reviewConfirmError`             | F6 local storage               | New confirmation error; fluent review required.                                        |
+| `alarmCreateTitle`               | FYP-W05/F7                     | New alarm-creation heading; verify against the wireframe.                              |
+| `alarmPreferencesTitle`          | F7 schedule setup              | New schedule-preferences heading; fluent review required.                              |
+| `alarmWakeTime`                  | FYP-W05/F7                     | Verify the wake-time field wording.                                                    |
+| `alarmBreakfastTime`             | FYP-W05/F7                     | Verify the breakfast slot wording against the figure.                                  |
+| `alarmLunchTime`                 | FYP-W05/F7                     | Verify the lunch slot wording against the figure.                                      |
+| `alarmDinnerTime`                | FYP-W05/F7                     | Verify the dinner slot wording against the figure.                                     |
+| `alarmSleepTime`                 | FYP-W05/F7                     | Verify the sleep-time field wording.                                                   |
+| `alarmTime`                      | FYP-W05/F7                     | Verify alarm-time label.                                                               |
+| `alarmAddTime`                   | F7 schedule setup              | New add-time action; fluent review required.                                           |
+| `alarmBoxPhoto`                  | F7 optional medicine-box photo | Verify the photo description.                                                          |
+| `alarmChoosePhoto`               | F7 optional medicine-box photo | New photo selection action; fluent review required.                                    |
+| `alarmPhotoSaved`                | F7 local storage               | Verify copy clearly states the photo stays on this device.                             |
+| `alarmOffsetPending`             | PH3-04                         | Verify the pending-review qualification and 30-minute wording.                         |
+| `alarmUnknownFrequency`          | F7 frequency parsing           | New unresolved-frequency prompt; fluent review required.                               |
+| `alarmRequiredPreferences`       | F7 schedule setup              | New validation error; fluent review required.                                          |
+| `alarmRequiredTime`              | F7 schedule setup              | New validation error; fluent review required.                                          |
+| `alarmCreateAction`              | F7 schedule setup              | New save action; fluent review required.                                               |
+| `alarmCreated`                   | F7 schedule setup              | Verify local-save confirmation wording.                                                |
+| `alarmCreateError`               | F7 local storage               | New save error; fluent review required.                                                |
+| `alarmNotificationReminder`      | F8 notifications               | Verify the reminder does not promise background delivery.                              |
+| `alarmEnableNotifications`       | F8 notifications               | New notification permission action; fluent review required.                            |
+| `alarmNotificationsEnabled`      | F8 notifications               | New permission status; fluent review required.                                         |
+| `alarmNotificationsDenied`       | F8 notifications               | New permission status; fluent review required.                                         |
+| `alarmTodayCount`                | FYP-W06                        | Verify today's alarm-count label.                                                      |
+| `alarmEditTime`                  | FYP-W06                        | Verify time-edit action and field label.                                               |
+| `alarmSaveTime`                  | FYP-W06                        | New edit-save action; fluent review required.                                          |
+| `alarmNoConfirmedSchedules`      | F7 confirmed-only gate         | Verify prompt clearly requires prescription confirmation.                              |
+| `alarmRingTitle`                 | F8 alarm ring                  | Verify against the alarm-ring design.                                                  |
+| `alarmTaken`                     | F8 alarm ring                  | Verify the Taken action wording.                                                       |
+| `alarmSnooze`                    | F8 alarm ring                  | Verify the 10-minute snooze wording.                                                   |
+| `alarmMissed`                    | F8 alarm ring                  | Verify missed-dose state copy does not imply a clinical conclusion.                    |
+| `alarmRepeatNotice`              | F8 alarm ring                  | New repeat announcement; fluent review required.                                       |
+| `alarmSafetyNotChecked`          | INV-10/F8                      | Verify it clearly states safety was not assessed.                                      |
+| `alarmPhotoNotVerified`          | F7 optional medicine-box photo | Verify photo is clearly labeled unverified.                                            |
+| `alarmWakeLockUnavailable`       | F8 screen wake lock            | New unsupported-feature notice; fluent review required.                                |
+| `alarmSpeakError`                | F8 speech fallback             | Verify chime fallback instructions.                                                    |
+| `alarmChimeOnly`                 | F8 speech fallback             | Verify the label does not promise speech.                                              |
+| `alarmStart`                     | F7 schedule dates              | New start-date label; fluent review required.                                          |
+| `alarmEnd`                       | F7 schedule dates              | New end-date label; fluent review required.                                            |
+| `alarmActive`                    | FYP-W06                        | Verify active-state label.                                                             |
+| `alarmInactive`                  | FYP-W06                        | Verify inactive-state label.                                                           |
+| `alarmBackgroundLimit`           | EXC-02/F8                      | Verify the background-delivery limitation remains explicit.                            |
+| `alarmNotificationsUnsupported`  | F8 notifications               | New unsupported-feature notice; fluent review required.                                |
+| `alarmUpdateError`               | FYP-W06 local storage          | New update error; fluent review required.                                              |
+| `alarmActionError`               | F8 local storage               | New action error; fluent review required.                                              |
+| `alarmNotRinging`                | F8 alarm ring                  | New invalid-state message; fluent review required.                                     |
+| `alarmSchedulerError`            | F8 scheduler                   | New scheduler error; fluent review required.                                           |
+| `alarmGenerateTimes`             | F7 schedule setup              | New schedule-generation action; fluent review required.                                |
+| `alarmDuration`                  | F7 schedule setup              | Verify duration label.                                                                 |
+| `alarmAddFromSchedule`           | FYP-W06                        | Verify confirmed-schedule section heading.                                             |
+| `alarmAddAction`                 | FYP-W06                        | Verify add-alarm action wording.                                                       |
+| `reviewSafetyStale`              | F6 review                      | New stale-result warning; fluent review required.                                      |
+| `reviewRecheckSafety`            | F6 review                      | New safety recheck action; fluent review required.                                     |
+| `reviewSafetyUpdateError`        | F6 local storage/API           | New safety recheck error; fluent review required.                                      |

@@ -4,6 +4,11 @@ export interface UserProfile {
   user_id: "local-user";
   preferred_language: "ur" | "en";
   voice_speed: number;
+  wake_time: string | null;
+  breakfast_time: string | null;
+  lunch_time: string | null;
+  dinner_time: string | null;
+  sleep_time: string | null;
   created_at: string;
 }
 
@@ -82,6 +87,11 @@ export class ProfileRepository extends Repository<UserProfile> {
       user_id: "local-user",
       preferred_language: "ur",
       voice_speed: 1,
+      wake_time: null,
+      breakfast_time: null,
+      lunch_time: null,
+      dinner_time: null,
+      sleep_time: null,
       created_at: new Date().toISOString(),
     };
     await this.put(profile);

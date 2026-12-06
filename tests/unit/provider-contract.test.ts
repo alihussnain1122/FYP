@@ -5,6 +5,7 @@ import {
 } from "@/server/extraction/contract";
 import { isDemonstrationMode } from "@/server/extraction/run-extraction";
 import { CustomVisionProvider } from "@/server/providers/custom";
+import { MockReasoningProvider } from "@/server/providers/mock";
 import { ModelNotConfiguredError } from "@/server/providers/types";
 
 const validExtraction = {
@@ -105,6 +106,12 @@ describe("provider contract and image validation", () => {
         },
         { runNumber: 1, signal: new AbortController().signal },
       ),
+    ).rejects.toBeInstanceOf(ModelNotConfiguredError);
+  });
+
+  it("does not label unchanged Urdu text as Roman Urdu in mock mode", async () => {
+    await expect(
+      new MockReasoningProvider().transliterateUrdu("مصنوعی آزمائش"),
     ).rejects.toBeInstanceOf(ModelNotConfiguredError);
   });
 });

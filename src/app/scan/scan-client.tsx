@@ -8,6 +8,7 @@ import {
   type ChangeEvent,
 } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Pictogram } from "@/components/pictograms/sprite";
 import { Button, Card, PageHeader, StatusBanner } from "@/components/ui";
 import {
@@ -25,6 +26,8 @@ import {
   saveTemporaryCapture,
 } from "@/lib/storage/capture-repository";
 import type { TemporaryCapture } from "@/lib/storage/capture-repository";
+import { toPrescriptionItem } from "@/lib/storage/health-records";
+import { HealthRepository } from "@/lib/storage/health-repository";
 import {
   createSpeechService,
   getBrowserSpeechEnvironment,
@@ -33,7 +36,6 @@ import type {
   ExtractionErrorCode,
   ExtractionProgressStage,
   ExtractionSseEvent,
-  VotedMedicine,
 } from "@/server/extraction/types";
 
 interface ScanClientProps {
@@ -98,7 +100,7 @@ function isExtractionSseEvent(value: unknown): value is ExtractionSseEvent {
 
 async function readSse(
   response: Response,
-  onEvent: (event: ExtractionSseEvent) => void,
+  onEvent: (event: ExtractionSseEvent) => void | Promise<void>,
 ): Promise<void> {
   if (!response.ok || !response.body) {
     throw new Error("response-unavailable");
@@ -123,7 +125,7 @@ async function readSse(
         if (!isExtractionSseEvent(parsed)) {
           throw new Error("response-invalid");
         }
-        onEvent(parsed);
+        await onEvent(parsed);
       }
       if (done) break;
     }
@@ -133,20 +135,18 @@ async function readSse(
 }
 
 export function ScanClient({ demonstration }: ScanClientProps) {
+  const router = useRouter();
   const { locale, messages } = useI18n();
   const [capture, setCapture] = useState<StoredProcessedCapture | null>(null);
   const [clarity, setClarity] = useState<ClarityMetrics | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ExtractionErrorCode | null>(null);
   const [loadingCapture, setLoadingCapture] = useState(false);
   const [captureStoreReady, setCaptureStoreReady] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [progress, setProgress] = useState<ExtractionView | null>(null);
-  const [result, setResult] = useState<{
-    items: VotedMedicine[];
-    safetyStatus: "checked" | "not_checked";
-    demonstration: boolean;
-  } | null>(null);
+  const [safetyNotChecked, setSafetyNotChecked] = useState(false);
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const lastSpokenStage = useRef<ExtractionProgressStage | null>(null);
@@ -180,7 +180,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
           locale,
         );
       } catch {
-        setError(messages.speechOutputError);
+        setSpeechError(messages.speechOutputError);
       }
     },
     [locale, messages.speechOutputError],
@@ -207,10 +207,11 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       return;
     }
     setClarity(null);
-    setResult(null);
     setError(null);
+    setSpeechError(null);
     setErrorCode(null);
     setProgress(null);
+    setSafetyNotChecked(false);
     if (cameraInput.current) cameraInput.current.value = "";
     if (galleryInput.current) galleryInput.current.value = "";
   }, [capture, messages.captureStorageError]);
@@ -222,7 +223,8 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       if (!file) return;
       setLoadingCapture(true);
       setError(null);
-      setResult(null);
+      setSpeechError(null);
+      setSafetyNotChecked(false);
       setErrorCode(null);
       try {
         const processed = await preprocessCapture(file);
@@ -269,8 +271,9 @@ export function ScanClient({ demonstration }: ScanClientProps) {
     if (!capture || !clarity?.clear || extracting) return;
     setExtracting(true);
     setError(null);
+    setSpeechError(null);
     setErrorCode(null);
-    setResult(null);
+    setSafetyNotChecked(false);
     lastSpokenStage.current = null;
 
     let stored: TemporaryCapture | null;
@@ -286,7 +289,6 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       setExtracting(false);
       return;
     }
-    let extractionSucceeded = false;
     let discardCapture = false;
     try {
       const body = new FormData();
@@ -300,7 +302,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
         method: "POST",
         body,
       });
-      await readSse(response, (event) => {
+      await readSse(response, async (event) => {
         if (event.type === "progress") {
           setProgress({ stage: event.stage, percent: event.percent });
           return;
@@ -310,25 +312,44 @@ export function ScanClient({ demonstration }: ScanClientProps) {
           setError(messages[errorMessageKeys[event.code]]);
           if (event.code === "retake_photo") {
             discardCapture = true;
-            void announce(messages.captureRetakeSpoken);
+            await announce(messages.captureRetakeSpoken);
           }
           return;
         }
-        extractionSucceeded = true;
-        setResult({
-          items: event.items,
+        setSafetyNotChecked(event.safety_status === "not_checked");
+        if (event.safety_status === "not_checked") {
+          await announce(messages.safetyNotChecked);
+        } else {
+          await announce(messages.extractComplete);
+        }
+        if (event.items.length === 0) {
+          setError(messages.extractNoItems);
+          return;
+        }
+        const prescriptionId = crypto.randomUUID();
+        const items = event.items.map((item) =>
+          toPrescriptionItem(prescriptionId, item),
+        );
+        const warnings = event.warnings.map((warning) => ({
+          ...warning,
+          warning_id: crypto.randomUUID(),
+          prescription_id: prescriptionId,
+        }));
+        await new HealthRepository().createDraft({
+          prescriptionId,
+          capturedAt: new Date().toISOString(),
+          doctorName: null,
+          image: new Blob([stored.image], { type: "image/jpeg" }),
           safetyStatus: event.safety_status,
           demonstration: event.demonstration,
+          items,
+          warnings,
         });
-        if (event.safety_status === "not_checked") {
-          void announce(messages.safetyNotChecked);
-        } else {
-          void announce(messages.extractComplete);
-        }
-      });
-      if (extractionSucceeded) {
         await deleteTemporaryCapture(capture.storageId);
-      }
+        setCapture(null);
+        setClarity(null);
+        router.push(`/review/${encodeURIComponent(prescriptionId)}`);
+      });
       if (discardCapture) {
         await deleteTemporaryCapture(capture.storageId);
         setCapture(null);
@@ -341,7 +362,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
     } finally {
       setExtracting(false);
     }
-  }, [announce, capture, clarity?.clear, extracting, messages]);
+  }, [announce, capture, clarity?.clear, extracting, messages, router]);
 
   const captureLabel = loadingCapture
     ? messages.capturePreparing
@@ -355,6 +376,9 @@ export function ScanClient({ demonstration }: ScanClientProps) {
         <p className="demonstration-label">Demonstration data</p>
       ) : null}
       {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
+      {safetyNotChecked ? (
+        <StatusBanner tone="caution">{messages.safetyNotChecked}</StatusBanner>
+      ) : null}
 
       <Card className="scan-card">
         <div className="scan-actions">
@@ -420,7 +444,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
             )}
             <div className="button-row">
               <Button
-                disabled={extracting || loadingCapture || result !== null}
+                disabled={extracting || loadingCapture}
                 onClick={beginExtraction}
                 variant="primary"
               >
@@ -437,6 +461,11 @@ export function ScanClient({ demonstration }: ScanClientProps) {
           </div>
         ) : null}
       </Card>
+
+      {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
+      {speechError ? (
+        <StatusBanner tone="caution">{speechError}</StatusBanner>
+      ) : null}
 
       {extracting && progress ? (
         <Card className="scan-progress" aria-live="polite">
@@ -468,31 +497,6 @@ export function ScanClient({ demonstration }: ScanClientProps) {
         <p className="visually-hidden" role="status">
           {messages[errorMessageKeys.model_unavailable]}
         </p>
-      ) : null}
-
-      {result ? (
-        <Card className="scan-result" aria-live="polite">
-          <h2>{messages.extractComplete}</h2>
-          {result.demonstration && !demonstration ? (
-            <p className="demonstration-label">Demonstration data</p>
-          ) : null}
-          {result.safetyStatus === "not_checked" ? (
-            <StatusBanner tone="caution">
-              {messages.safetyNotChecked}
-            </StatusBanner>
-          ) : null}
-          {result.items.length > 0 ? (
-            <ul>
-              {result.items.map((item, index) => (
-                <li key={`${item.brand_name ?? "unknown"}-${index}`}>
-                  {item.brand_name ?? messages.extractUnknownField}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{messages.extractNoItems}</p>
-          )}
-        </Card>
       ) : null}
     </div>
   );

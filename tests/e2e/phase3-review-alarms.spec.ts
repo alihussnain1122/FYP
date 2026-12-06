@@ -1,0 +1,415 @@
+import AxeBuilder from "@axe-core/playwright";
+import { resolve } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import type {
+  AlarmRecord,
+  AlarmLogRecord,
+  PrescriptionItemRecord,
+  PrescriptionRecord,
+  SafetyWarningRecord,
+} from "@/lib/storage/health-records";
+
+const prescriptionId = "phase3-e2e-prescription";
+const itemId = "phase3-e2e-item";
+const warningId = "phase3-e2e-warning";
+
+async function seedDraft(page: Page) {
+  const fieldConfidence: PrescriptionItemRecord["field_confidence"] = {
+    brand_name: "low",
+    salt: "high",
+    strength: "high",
+    quantity: "high",
+    frequency: "high",
+    food_timing: "high",
+    duration_days: "high",
+  };
+  const prescription: PrescriptionRecord = {
+    prescription_id: prescriptionId,
+    user_id: "local-user",
+    captured_at: new Date().toISOString(),
+    confirmed_at: null,
+    doctor_name: null,
+    image_blob: null,
+    status: "draft",
+    has_low_conf_fields: true,
+    safety_status: "not_checked",
+    safety_notice_acknowledged: false,
+    safety_notice_spoken: false,
+    demonstration: true,
+  };
+  const item: PrescriptionItemRecord = {
+    item_id: itemId,
+    prescription_id: prescriptionId,
+    medicine_id: null,
+    medicine_name: "TestDrugA",
+    salt: "TEST_ONLY_SALT",
+    strength: "TEST_ONLY_STRENGTH",
+    quantity: "TEST_ONLY_DOSE",
+    frequency: "OD",
+    food_timing: null,
+    duration_days: 3,
+    confidence: "low",
+    field_confidence: fieldConfidence,
+    verified_fields: [],
+    user_verified: false,
+    box_image_blob: null,
+  };
+  const warning: SafetyWarningRecord = {
+    warning_id: warningId,
+    prescription_id: prescriptionId,
+    warning_type: "unreadable_field",
+    severity: "high",
+    message_ur: "مصنوعی آزمائشی انتباہ",
+    message_en: "Synthetic test warning",
+    user_acknowledged: false,
+  };
+
+  await page.evaluate(
+    async ({ prescriptionRecord, itemRecord, warningRecord }) => {
+      const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+        const request = indexedDB.open("rehbar-e-sehat", 4);
+        request.onsuccess = () => resolveOpen(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolveTransaction, reject) => {
+        const transaction = database.transaction(
+          ["prescription", "prescription_item", "safety_warning"],
+          "readwrite",
+        );
+        transaction.objectStore("prescription").put(prescriptionRecord);
+        transaction.objectStore("prescription_item").put(itemRecord);
+        transaction.objectStore("safety_warning").put(warningRecord);
+        transaction.oncomplete = () => resolveTransaction();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+      database.close();
+    },
+    {
+      prescriptionRecord: prescription,
+      itemRecord: item,
+      warningRecord: warning,
+    },
+  );
+}
+
+async function readAlarm(page: Page): Promise<AlarmRecord> {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+      const request = indexedDB.open("rehbar-e-sehat", 4);
+      request.onsuccess = () => resolveOpen(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const alarm = await new Promise<AlarmRecord>((resolveAlarm, reject) => {
+      const transaction = database.transaction("alarm", "readonly");
+      const request = transaction.objectStore("alarm").getAll();
+      request.onsuccess = () => {
+        const found = request.result.find(
+          (record: AlarmRecord) =>
+            record.prescription_id === "phase3-e2e-prescription",
+        );
+        if (found) resolveAlarm(found);
+        else reject(new Error("The confirmed prescription has no alarm."));
+      };
+      request.onerror = () => reject(request.error);
+    });
+    database.close();
+    return alarm;
+  });
+}
+
+async function makeAlarmDue(page: Page, alarmId: string): Promise<void> {
+  await page.evaluate(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+      const request = indexedDB.open("rehbar-e-sehat", 4);
+      request.onsuccess = () => resolveOpen(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise<void>((resolveTransaction, reject) => {
+      const transaction = database.transaction("alarm", "readwrite");
+      const store = transaction.objectStore("alarm");
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) {
+          transaction.abort();
+          reject(new Error("The confirmed alarm could not be found."));
+          return;
+        }
+        store.put({
+          ...request.result,
+          is_active: true,
+          next_fire_at: new Date(Date.now() - 1_000).toISOString(),
+          next_fire_reason: "dose",
+          repeat_count: 0,
+          last_triggered_at: null,
+        });
+      };
+      transaction.oncomplete = () => resolveTransaction();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    database.close();
+  }, alarmId);
+}
+
+async function installSpeechStubs(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    class TestRecognition {
+      lang = "";
+      interimResults = false;
+      onresult:
+        | ((event: {
+            results: ArrayLike<ArrayLike<{ transcript: string }>>;
+          }) => void)
+        | null = null;
+      onerror: ((event: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+
+      start() {
+        window.setTimeout(() => {
+          this.onresult?.({
+            results: [[{ transcript: "TestDrugVoice" }]],
+          });
+          this.onend?.();
+        }, 0);
+      }
+
+      stop() {}
+    }
+
+    class TestUtterance {
+      text: string;
+      lang = "";
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: ((event: { error?: string }) => void) | null = null;
+
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      configurable: true,
+      value: TestUtterance,
+    });
+    Object.defineProperty(window, "SpeechRecognition", {
+      configurable: true,
+      value: TestRecognition,
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        speak: (utterance: TestUtterance) =>
+          window.setTimeout(() => utterance.onend?.(), 0),
+        cancel: () => undefined,
+      },
+    });
+  });
+}
+
+test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await installSpeechStubs(page);
+  await page.goto("/prescriptions");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ur");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
+  ).toBeVisible();
+  await seedDraft(page);
+  await page.goto(`/review/${prescriptionId}`);
+  await expect(
+    page.getByRole("heading", { name: "نسخے کی تفصیلات" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "حفاظتی جانچ نہیں ہو سکی کیونکہ تصدیق شدہ طبی معلومات دستیاب نہیں ہیں",
+    ),
+  ).toBeVisible();
+
+  if (testInfo.project.name.startsWith("chromium")) {
+    const reviewAxe = await new AxeBuilder({ page }).analyze();
+    expect(reviewAxe.violations).toEqual([]);
+  }
+
+  await page.getByRole("button", { name: "معلومات سنیں" }).click();
+  await page.getByLabel("میں نے اس خانے کی تصدیق کر لی ہے").check();
+  await page.getByRole("button", { name: "میں نے انتباہ سن لیا ہے" }).click();
+  await page
+    .getByRole("button", { name: "میں نے حفاظتی اطلاع سن لی ہے" })
+    .click();
+  await expect(page.getByRole("button", { name: "تصدیق کریں" })).toBeEnabled();
+  await page.getByRole("button", { name: "تصدیق کریں" }).click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`/alarms/create/${prescriptionId}$`),
+    { timeout: 15_000 },
+  );
+  await expect(
+    page.getByText("حفاظتی جانچ نہیں ہو سکی", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("جاگنے کا وقت").fill("07:00");
+  await page.getByLabel("ناشتے کا وقت").fill("08:00");
+  await page.getByLabel("دوپہر کے کھانے کا وقت").fill("12:00");
+  await page.getByLabel("رات کے کھانے کا وقت").fill("18:00");
+  await page.getByLabel("سونے کا وقت").fill("22:00");
+  await page.getByRole("button", { name: "اوقات بنائیں" }).click();
+  await expect(page.getByLabel("الارم کا وقت")).toHaveValue("07:00");
+  await page.getByRole("button", { name: "الارم محفوظ کریں" }).click();
+  await expect(page).toHaveURL(/\/alarms$/);
+  await expect(
+    page.getByRole("heading", { name: "دوائی کے الارم" }),
+  ).toBeVisible();
+
+  const savedPrescription = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+      const request = indexedDB.open("rehbar-e-sehat", 4);
+      request.onsuccess = () => resolveOpen(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const result = await new Promise<PrescriptionRecord>(
+      (resolveRecord, reject) => {
+        const transaction = database.transaction("prescription", "readonly");
+        const request = transaction
+          .objectStore("prescription")
+          .get("phase3-e2e-prescription");
+        request.onsuccess = () => resolveRecord(request.result);
+        request.onerror = () => reject(request.error);
+      },
+    );
+    database.close();
+    return result;
+  });
+  expect(savedPrescription.status).toBe("confirmed");
+  expect(savedPrescription.safety_status).toBe("not_checked");
+  expect(savedPrescription.safety_notice_acknowledged).toBe(true);
+
+  const alarm = await readAlarm(page);
+  await makeAlarmDue(page, alarm.alarm_id);
+  await page.goto(`/alarms/ring?alarmId=${encodeURIComponent(alarm.alarm_id)}`);
+  await expect(
+    page.getByRole("heading", { name: "دوائی کا وقت" }),
+  ).toBeVisible();
+  await expect(page.getByText("TestDrugA")).toBeVisible();
+
+  if (testInfo.project.name.startsWith("chromium")) {
+    const ringAxe = await new AxeBuilder({ page }).analyze();
+    expect(ringAxe.violations).toEqual([]);
+  }
+
+  if (testInfo.project.name === "chromium-desktop") {
+    const screenshots = [
+      { width: 360, height: 640, name: "alarm-ring-360x640.png" },
+      { width: 390, height: 844, name: "alarm-ring-390x844.png" },
+      { width: 430, height: 932, name: "alarm-ring-430x932.png" },
+    ];
+    for (const screenshot of screenshots) {
+      await page.setViewportSize({
+        width: screenshot.width,
+        height: screenshot.height,
+      });
+      await expect(
+        page.getByRole("button", { name: "لی لی" }),
+      ).toBeInViewport();
+      await expect(
+        page.getByRole("button", { name: /10 منٹ بعد یاد دلائیں/ }),
+      ).toBeInViewport();
+      await page.screenshot({
+        fullPage: false,
+        path: resolve("docs", "design", screenshot.name),
+      });
+    }
+  }
+
+  await page.getByRole("button", { name: "لی لی" }).click();
+  await expect(page).toHaveURL(/\/alarms$/, { timeout: 15_000 });
+  const loggedActions = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+      const request = indexedDB.open("rehbar-e-sehat", 4);
+      request.onsuccess = () => resolveOpen(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const actions = await new Promise<AlarmLogRecord[]>(
+      (resolveRows, reject) => {
+        const transaction = database.transaction("alarm_log", "readonly");
+        const request = transaction.objectStore("alarm_log").getAll();
+        request.onsuccess = () => resolveRows(request.result);
+        request.onerror = () => reject(request.error);
+      },
+    );
+    database.close();
+    return actions;
+  });
+  expect(loggedActions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        alarm_id: alarm.alarm_id,
+        user_action: "taken",
+      }),
+    ]),
+  );
+
+  const activeToggle = page.getByRole("checkbox");
+  await expect(activeToggle).toBeChecked();
+  await activeToggle.click();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.getByText("غیر فعال")).toBeVisible();
+  await page.getByRole("button", { name: "وقت تبدیل کریں" }).click();
+  await page.getByLabel("وقت تبدیل کریں").fill("08:00");
+  await page.getByRole("button", { name: "وقت محفوظ کریں" }).click();
+  await expect(page.getByText("08:00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+
+  await page.goto("/prescriptions");
+  await page.getByLabel("نسخے تلاش کریں").fill("TestDrugA");
+  await expect(page.getByText("TestDrugA", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "تفصیلات" }).click();
+  await expect(page.getByText("حفاظتی جانچ نہیں کی گئی۔")).toBeVisible();
+  await page.getByRole("link", { name: "محفوظ نسخوں پر واپس جائیں" }).click();
+  await page.getByLabel("نسخے تلاش کریں").fill("TestDrugA");
+  await page.getByRole("button", { name: "حذف کریں" }).click();
+  await expect(
+    page.getByRole("heading", { name: "کیا یہ نسخہ حذف کریں؟" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "نسخہ حذف کریں" }).click();
+  await expect(
+    page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
+  ).toBeVisible();
+});
+
+test("TEST-FR-04-VOICE: voice field edits stale the safety result", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await installSpeechStubs(page);
+  await page.goto("/prescriptions");
+  await expect(
+    page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
+  ).toBeVisible();
+  await seedDraft(page);
+  await page.goto(`/review/${prescriptionId}`);
+  await expect(
+    page.getByRole("heading", { name: "نسخے کی تفصیلات" }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "آواز سے ترمیم کریں" })
+    .first()
+    .click();
+  await expect(page.locator(`#${itemId}-brand_name`)).toHaveValue(
+    "TestDrugVoice",
+  );
+  await expect(
+    page.getByText(
+      "معلومات تبدیل ہوئی ہیں۔ تصدیق سے پہلے حفاظتی جانچ دوبارہ کریں۔",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "حفاظتی جانچ دوبارہ کریں" }).click();
+  await expect(
+    page.getByText(
+      "حفاظتی جانچ نہیں ہو سکی کیونکہ تصدیق شدہ طبی معلومات دستیاب نہیں ہیں",
+    ),
+  ).toBeVisible();
+});

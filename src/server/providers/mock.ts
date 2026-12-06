@@ -1,5 +1,6 @@
 import type { RawExtraction } from "../extraction/types";
 import {
+  ModelNotConfiguredError,
   type GroundedAnswer,
   type RawBoxRead,
   type ReasoningProvider,
@@ -78,7 +79,7 @@ export class MockReasoningProvider implements ReasoningProvider {
       red_flag: false,
       fallback: true,
     }),
-    private readonly transliterate: (text: string) => string = (text) => text,
+    private readonly transliterate?: (text: string) => string,
   ) {}
 
   async answerGrounded(
@@ -90,6 +91,7 @@ export class MockReasoningProvider implements ReasoningProvider {
   }
 
   async transliterateUrdu(text: string): Promise<string> {
+    if (!this.transliterate) throw new ModelNotConfiguredError();
     return this.transliterate(text);
   }
 }
