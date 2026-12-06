@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("the app shell meets install and offline-cache prerequisites", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto("/");
 
   const manifestResponse = await page.request.get("/manifest.webmanifest");
@@ -64,8 +64,6 @@ test("the app shell meets install and offline-cache prerequisites", async ({
     return worker.state;
   });
   expect(activeWorkerState).toBe("activated");
-
-  if (testInfo.project.name.startsWith("webkit")) return;
 
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

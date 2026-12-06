@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import * as ReactDOM from "react-dom";
 import { AppShell } from "@/components/layout/app-shell";
 import { PictogramSprite } from "@/components/pictograms/sprite";
 import { PwaProvider } from "@/components/pwa/provider";
@@ -34,6 +35,12 @@ export default function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
+  ReactDOM.preload("/fonts/noto-naskh-arabic.woff2", {
+    as: "font",
+    crossOrigin: "anonymous",
+    type: "font/woff2",
+  });
+
   return (
     <html lang="ur" dir="rtl">
       <body>

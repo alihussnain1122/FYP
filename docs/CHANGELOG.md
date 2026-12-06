@@ -11,6 +11,8 @@
 - Shared speech service with Urdu/English feature detection, visible typed fallback, and playback fallback.
 - Development-only component gallery and review screenshots at 360x640, 390x844, and 430x932.
 - Focused unit, component, E2E, axe, manifest, and offline/service-worker checks; Lighthouse mobile audit tooling.
+- Glyph-subset self-hosted Urdu/Latin fonts, retained `font-display: swap`, and preload only the critical Urdu font; documented measured Lighthouse byte and score results.
+- WebKit now runs the same service-worker, API-cache-exclusion, and offline-navigation assertions as Chromium.
 
 ### Deferred
 

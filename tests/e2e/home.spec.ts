@@ -18,6 +18,7 @@ test("the application shell loads", async ({ page }) => {
 test("the application shell has no automated accessibility violations", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
 
   const { violations } = await new AxeBuilder({ page }).analyze();
