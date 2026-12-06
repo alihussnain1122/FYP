@@ -40,22 +40,26 @@ export class Repository<T extends object> {
       const transaction = database.transaction(this.storeName, mode);
       const completed = new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve();
-        transaction.onerror = () =>
+        transaction.onerror = (event) =>
           reject(
-            transaction.error ?? new Error("Database transaction failed."),
+            (event.target && "error" in event.target && event.target.error) ||
+              transaction.error ||
+              new Error("Database transaction failed."),
           );
-        transaction.onabort = () =>
+        transaction.onabort = (event) =>
           reject(
-            transaction.error ?? new Error("Database transaction was aborted."),
+            (event.target && "error" in event.target && event.target.error) ||
+              transaction.error ||
+              new Error("Database transaction was aborted."),
           );
       });
       const request = operation(transaction.objectStore(this.storeName));
-      const result = await new Promise<R>((resolve, reject) => {
+      const requestResult = new Promise<R>((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () =>
           reject(request.error ?? new Error("Database request failed."));
       });
-      await completed;
+      const [result] = await Promise.all([requestResult, completed]);
       return result;
     } finally {
       database.close();
