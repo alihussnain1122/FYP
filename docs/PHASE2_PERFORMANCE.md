@@ -1,20 +1,20 @@
 # Phase 2 Performance Preflight
 
-Status: performance work attempted; the 130 KiB budget and deployed five-run Lighthouse requirement remain blocked. No Phase 2 feature code has started.
+Status: Phase 2 implementation is present. The strict 130 KiB budget remains unmet, and the deployed five-run Lighthouse median is blocked until a Vercel preview URL is available.
 
 ## First-route bundle
 
-Opt-in Webpack analysis is available with `npm run analyze:bundle`. For module attribution, the current Next.js Turbopack analyzer snapshot was exported for `/`. The initial route includes the React/Next App Router runtime, UI shell, Urdu dictionary, PWA update provider, and i18n provider. It does not include the component gallery, speech controls, English dictionary, IndexedDB repository chunk, or PDF.js code. The install card and its hook are loaded with the profile route; the root retains only the small `beforeinstallprompt` capture store.
+Opt-in Webpack analysis is available with `npm run analyze:bundle`; it generated `.next/analyze/client.html`, `nodejs.html`, and `edge.html`. The production CI size check uses the standard Turbopack build and counts all first-route script and module-preload assets. The initial route includes the React/Next App Router runtime, UI shell, Urdu dictionary, PWA update provider, and i18n provider. It does not include the component gallery, speech controls, English dictionary, IndexedDB repository chunk, or PDF.js code. The install card and its hook are loaded with the profile route; the root retains only the small `beforeinstallprompt` capture store.
 
 The strict checker reads all initial JavaScript script and module-preload assets from `.next/server/app/index.html`, excludes only `nomodule` scripts, gzips each unique asset, and fails if the total exceeds 130 KiB (133,120 bytes). It also fails if PDF.js is found in any initial asset.
 
 | Measure                         |       Before optimization |        After optimization |
 | ------------------------------- | ------------------------: | ------------------------: |
-| Initial-route JavaScript (gzip) | 148,252 bytes (144.8 KiB) | 144,717 bytes (141.3 KiB) |
-| Change                          |                         — |      -3,535 bytes (-2.4%) |
-| 130 KiB budget                  |             133,120 bytes |  Exceeded by 11,597 bytes |
+| Initial-route JavaScript (gzip) | 148,252 bytes (144.8 KiB) | 145,485 bytes (142.1 KiB) |
+| Change                          |                         — |      -2,767 bytes (-1.9%) |
+| 130 KiB budget                  |             133,120 bytes |  Exceeded by 12,365 bytes |
 
-After optimization, the emitted route assets are:
+After preflight optimization, before Phase 2 UI additions, the emitted route assets were:
 
 | Asset role                                               | Gzip bytes |
 | -------------------------------------------------------- | ---------: |
@@ -26,15 +26,15 @@ After optimization, the emitted route assets are:
 | Next global error boundary/styles                        |      1,979 |
 | Home page module                                         |        324 |
 
-The two largest framework chunks total 119,492 bytes, leaving 13,628 bytes under the cap for every other required script. The other initial scripts currently total 25,225 bytes. The cap therefore cannot be met through removing the specified noncritical features alone; meeting it requires reducing the client runtime footprint through a broader client-boundary architecture change or an owner-approved budget change. The gate intentionally measures actual transfer candidates and does not omit framework assets.
+The current two largest framework chunks total 119,428 bytes, leaving 13,692 bytes under the cap for every other required script. Current total initial-route scripts are 145,485 bytes gzip, so all remaining scripts total 26,057 bytes. Phase 2 capture, PDF.js, and extraction modules are route-split; the home-route increase versus preflight is 768 bytes. The cap cannot be met by removing the requested noncritical features alone: reaching it requires reducing framework/runtime transfer through a broader client-boundary architecture change or an owner-approved budget change. The gate intentionally measures real transfer candidates and does not omit framework assets.
 
-The analyzer attributes about 1.6 KiB gzip to shared UI components, 1.5 KiB to Urdu strings, 0.8 KiB to the PWA provider, and 0.7 KiB to the app shell. The English dictionary (about 1.0 KiB), IndexedDB repository modules (about 1.1 KiB), profile install flow, and gallery are split out of the initial route. PDF.js is absent from application imports and is guarded by the checker for later dynamic loading.
+The analyzer attributes about 1.6 KiB gzip to shared UI components, 1.5 KiB to Urdu strings, 0.8 KiB to the PWA provider, and 0.7 KiB to the app shell. The English dictionary (about 1.0 KiB), IndexedDB repository modules (about 1.1 KiB), profile install flow, and gallery are split out of the initial route. Webpack analyzer output puts the PDF.js worker and core in separate assets (377,397 and 144,633 gzip bytes); the scan route's own chunk is 5,363 bytes gzip. The Turbopack size checker confirms PDF.js is absent from all first-route scripts.
 
 ## Lighthouse evidence
 
 Phase 1 recorded mobile Performance scores between 70 and 76. Its post-font-subsetting repeat runs reported LCP 0.8 s, JavaScript transfer 151,896 bytes, and font transfer 34,920 bytes. Urdu and Latin font source files remain glyph-subsetted (11,908 and 22,448 bytes), use `font-display: swap`, and preload only the critical Urdu font.
 
-One diagnostic run against the current local production build reported:
+The single local Phase 1 diagnostic (before Phase 2) reported:
 
 | Metric              | Local diagnostic |
 | ------------------- | ---------------: |
@@ -46,7 +46,19 @@ One diagnostic run against the current local production build reported:
 | JavaScript transfer |    149,468 bytes |
 | Font transfer       |     34,920 bytes |
 
-This is a local single run, not the requested deployed five-run median. It is diagnostic evidence only. TBT, not LCP or font transfer, dominates the low score. The longest tasks were 2,090 ms unattributable, 751 ms in `3b2e…` (Next global error/error-style modules), 261 ms from the document, and 163 ms in `3f59…` (primarily React DOM client). Lighthouse also attributed 585 ms script evaluation to `3f59…` and 240 ms to `2kdit…` (Next App Router/RSC client). The large unattributable interval and the prior Lighthouse slow-host-CPU warning mean these emulated results should not be treated as representative device timing.
+This is a local single run, not a deployed five-run median. A repeat local diagnostic after Phase 2 changes reported:
+
+| Metric              | Phase 1 local | Phase 2 first local | Phase 2 latest local |
+| ------------------- | ------------: | ------------------: | -------------------: |
+| Performance         |            70 |                  68 |                   70 |
+| Accessibility       |           100 |                 100 |                  100 |
+| Best Practices      |           100 |                 100 |                  100 |
+| LCP                 |        904 ms |            1,066 ms |               800 ms |
+| TBT                 |      2,905 ms |            3,670 ms |             3,710 ms |
+| JavaScript transfer |     149,468 B |           150,381 B |            150,381 B |
+| Font transfer       |      34,920 B |            34,920 B |             34,920 B |
+
+The latest Phase 2 result remains a local single run, not the requested deployed five-run median. TBT, not LCP or font transfer, is the limiting metric. In this repeat, Lighthouse reported a 2,811 ms unattributable long task, a 659 ms task in the React DOM/Next bootstrap chunk `06u3fo34cc4ga.js`, 219 ms and 164 ms unattributable tasks, a 149 ms document task, and a 124 ms task in the same React DOM/Next chunk. Boot-up attribution measured about 1,090 ms in `06u3…`, 422 ms in the App Router/RSC chunk `2kdit…`, 693 ms in the document, and 3,617 ms unattributable (only 39 ms scripting). The lab run is CPU-constrained and includes a large unattributable interval; do not treat it as representative device timing.
 
 The five-run runner is:
 
@@ -54,4 +66,4 @@ The five-run runner is:
 npm run lighthouse:five -- https://<your-vercel-preview-url>
 ```
 
-This environment has no Vercel CLI, linked Vercel project, or deployed preview URL. To obtain the required deployed measurement, push the feature branch, import the repository in Vercel, retain the Next.js preset/default build command, deploy the branch, and pass the resulting HTTPS preview URL to the command above. It writes the five runs, medians, long-task details, and costliest scripts to `docs/testing/phase2-lighthouse-five-run.json`.
+This environment has no Vercel CLI, linked Vercel project, or deployed preview URL. To obtain the required deployed measurement, push the feature branch, import the repository in Vercel, retain the Next.js preset/default build command, deploy the branch, and pass the resulting HTTPS preview URL to the command above. It writes the five runs, medians, long-task details, and costliest scripts to `docs/testing/phase2-lighthouse-five-run.json`. The 130 KiB gate also remains red; do not loosen it or claim the performance target is met.
