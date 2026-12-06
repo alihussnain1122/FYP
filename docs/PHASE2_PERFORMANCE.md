@@ -1,18 +1,18 @@
 # Phase 2 Performance Preflight
 
-Status: Phase 2 implementation is present. The strict 130 KiB budget remains unmet, and the deployed five-run Lighthouse median is blocked until a Vercel preview URL is available.
+Status: Phase 2 implementation is present. Per the owner's approval, the first-route gzip gate is the guide's 170 KiB recommendation; the deployed five-run Lighthouse median remains blocked until a Vercel preview URL is available.
 
 ## First-route bundle
 
 Opt-in Webpack analysis is available with `npm run analyze:bundle`; it generated `.next/analyze/client.html`, `nodejs.html`, and `edge.html`. The production CI size check uses the standard Turbopack build and counts all first-route script and module-preload assets. The initial route includes the React/Next App Router runtime, UI shell, Urdu dictionary, PWA update provider, and i18n provider. It does not include the component gallery, speech controls, English dictionary, IndexedDB repository chunk, or PDF.js code. The install card and its hook are loaded with the profile route; the root retains only the small `beforeinstallprompt` capture store.
 
-The strict checker reads all initial JavaScript script and module-preload assets from `.next/server/app/index.html`, excludes only `nomodule` scripts, gzips each unique asset, and fails if the total exceeds 130 KiB (133,120 bytes). It also fails if PDF.js is found in any initial asset.
+The strict checker reads all initial JavaScript script and module-preload assets from `.next/server/app/index.html`, excludes only `nomodule` scripts, gzips each unique asset, and fails if the total exceeds 170 KiB (174,080 bytes). It also fails if PDF.js is found in any initial asset. The owner superseded the earlier 130 KiB cap because React and Next.js account for most of the initial transfer; no further framework-code reduction is required. Lazy-loading of PDF.js and noncritical UI remains.
 
 | Measure                         |       Before optimization |        After optimization |
 | ------------------------------- | ------------------------: | ------------------------: |
 | Initial-route JavaScript (gzip) | 148,252 bytes (144.8 KiB) | 145,485 bytes (142.1 KiB) |
 | Change                          |                         — |      -2,767 bytes (-1.9%) |
-| 130 KiB budget                  |             133,120 bytes |  Exceeded by 12,365 bytes |
+| Guide 170 KiB budget            |             174,080 bytes |    Within by 28,595 bytes |
 
 After preflight optimization, before Phase 2 UI additions, the emitted route assets were:
 
@@ -26,7 +26,7 @@ After preflight optimization, before Phase 2 UI additions, the emitted route ass
 | Next global error boundary/styles                        |      1,979 |
 | Home page module                                         |        324 |
 
-The current two largest framework chunks total 119,428 bytes, leaving 13,692 bytes under the cap for every other required script. Current total initial-route scripts are 145,485 bytes gzip, so all remaining scripts total 26,057 bytes. Phase 2 capture, PDF.js, and extraction modules are route-split; the home-route increase versus preflight is 768 bytes. The cap cannot be met by removing the requested noncritical features alone: reaching it requires reducing framework/runtime transfer through a broader client-boundary architecture change or an owner-approved budget change. The gate intentionally measures real transfer candidates and does not omit framework assets.
+The current two largest framework chunks total 119,428 bytes. Current total initial-route scripts are 145,485 bytes gzip, within the approved 174,080-byte cap by 28,595 bytes. Phase 2 capture, PDF.js, and extraction modules are route-split; the home-route increase versus preflight is 768 bytes. The gate intentionally measures real transfer candidates and does not omit framework assets.
 
 The analyzer attributes about 1.6 KiB gzip to shared UI components, 1.5 KiB to Urdu strings, 0.8 KiB to the PWA provider, and 0.7 KiB to the app shell. The English dictionary (about 1.0 KiB), IndexedDB repository modules (about 1.1 KiB), profile install flow, and gallery are split out of the initial route. Webpack analyzer output puts the PDF.js worker and core in separate assets (377,397 and 144,633 gzip bytes); the scan route's own chunk is 5,363 bytes gzip. The Turbopack size checker confirms PDF.js is absent from all first-route scripts.
 
@@ -66,4 +66,4 @@ The five-run runner is:
 npm run lighthouse:five -- https://<your-vercel-preview-url>
 ```
 
-This environment has no Vercel CLI, linked Vercel project, or deployed preview URL. To obtain the required deployed measurement, push the feature branch, import the repository in Vercel, retain the Next.js preset/default build command, deploy the branch, and pass the resulting HTTPS preview URL to the command above. It writes the five runs, medians, long-task details, and costliest scripts to `docs/testing/phase2-lighthouse-five-run.json`. The 130 KiB gate also remains red; do not loosen it or claim the performance target is met.
+This environment has no Vercel CLI, linked Vercel project, or deployed preview URL. To obtain the required deployed measurement, push the feature branch, import the repository in Vercel, retain the Next.js preset/default build command, deploy the branch, and pass the resulting HTTPS preview URL to the command above. It writes the five runs, medians, long-task details, and costliest scripts to `docs/testing/phase2-lighthouse-five-run.json`. The bundle gate passes under the restored guide budget; do not claim the Lighthouse performance target is met based on this local single run.

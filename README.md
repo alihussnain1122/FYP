@@ -42,7 +42,7 @@ npm run check:production-fixtures
 npm run analyze:bundle
 ```
 
-Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build. CI runs the strict first-route budget and production-fixture checks after building. The 130 KiB first-route budget is currently unmet, so that CI check fails until the bundle is reduced.
+Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build. CI runs the strict 170 KiB first-route budget and production-fixture checks after building. PDF.js remains excluded from the initial route through lazy loading.
 
 The `/scan` screen preprocesses camera/gallery images and the first PDF page on-device, strips metadata by re-encoding, and stores the temporary image in IndexedDB. Nothing is sent until the user explicitly starts extraction. `/api/extract` streams progress and typed errors; the custom provider is not configured in this repository. `/api/safety` returns `not_checked` while the required clinical data is missing or unreviewed. Do not interpret that status as “no issues found.”
 

@@ -271,7 +271,7 @@ function aggregateGroup(
   group: MedicineGroup,
   runCount: number,
 ): { item: VotedMedicine; agreedVotes: number } {
-  const brandName = representativeField<string>(
+  const brandName = preserveUnanimousField<string>(
     group.occurrences,
     "brand_name",
     runCount,

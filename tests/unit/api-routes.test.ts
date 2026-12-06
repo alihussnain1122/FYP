@@ -1,8 +1,56 @@
 /** @vitest-environment node */
 import { afterEach, describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import * as fsPromises from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { POST as postExtract } from "@/app/api/extract/route";
 import { POST as postSafety } from "@/app/api/safety/route";
 import { clearRateLimitsForTests } from "@/server/http/rate-limit";
+import { vi } from "vitest";
+
+const filesystemWriteAudit = vi.hoisted(() => ({ paths: [] as string[] }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    appendFile: (...args: Parameters<typeof actual.appendFile>) => {
+      filesystemWriteAudit.paths.push(String(args[0]));
+      return actual.appendFile(...args);
+    },
+    open: (...args: Parameters<typeof actual.open>) => {
+      if (/[wa+]/.test(String(args[1]))) {
+        filesystemWriteAudit.paths.push(String(args[0]));
+      }
+      return actual.open(...args);
+    },
+    writeFile: (...args: Parameters<typeof actual.writeFile>) => {
+      filesystemWriteAudit.paths.push(String(args[0]));
+      return actual.writeFile(...args);
+    },
+  };
+});
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...actual,
+    appendFileSync: (...args: Parameters<typeof actual.appendFileSync>) => {
+      filesystemWriteAudit.paths.push(String(args[0]));
+      return actual.appendFileSync(...args);
+    },
+    createWriteStream: (
+      ...args: Parameters<typeof actual.createWriteStream>
+    ) => {
+      filesystemWriteAudit.paths.push(String(args[0]));
+      return actual.createWriteStream(...args);
+    },
+    writeFileSync: (...args: Parameters<typeof actual.writeFileSync>) => {
+      filesystemWriteAudit.paths.push(String(args[0]));
+      return actual.writeFileSync(...args);
+    },
+  };
+});
 
 const jpegBytes = Uint8Array.from([0xff, 0xd8, 0xff, 0x00, 0x01]);
 
@@ -146,5 +194,108 @@ describe("API route validation and streaming", () => {
 
     expect(response?.status).toBe(429);
     expect(response?.headers.get("retry-after")).toBeTruthy();
+  });
+
+  it("keeps image, medicine, name, and chat sentinels out of logs and files", async () => {
+    const privateValues = [
+      "PRIVATE_IMAGE_SENTINEL",
+      "PRIVATE_PATIENT_NAME",
+      "PRIVATE_MEDICINE_NAME",
+      "PRIVATE_CHAT_TEXT",
+    ];
+    filesystemWriteAudit.paths.length = 0;
+    const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
+    const isolatedLogDirectory = await fsPromises.mkdtemp(
+      join(tmpdir(), "rehbar-privacy-"),
+    );
+
+    try {
+      const body = new FormData();
+      body.append(
+        "image",
+        new File(
+          [
+            Uint8Array.from([
+              0xff,
+              0xd8,
+              0xff,
+              ...new TextEncoder().encode(privateValues[0]),
+            ]),
+          ],
+          `${privateValues[1]}.jpg`,
+          { type: "image/jpeg" },
+        ),
+      );
+      const extraction = await postExtract(
+        new Request("http://localhost/api/extract", {
+          method: "POST",
+          headers: { "x-real-ip": "198.51.100.10" },
+          body,
+        }),
+      );
+      const extractionReader = extraction.body?.getReader();
+      if (!extractionReader) {
+        throw new Error("The extraction response has no stream.");
+      }
+      while (!(await extractionReader.read()).done) {
+        continue;
+      }
+
+      const fieldConfidence = {
+        brand_name: "low",
+        salt: "low",
+        strength: "low",
+        quantity: "low",
+        frequency: "low",
+        food_timing: "low",
+        duration_days: "low",
+      } as const;
+      const safety = await postSafety(
+        safetyRequest(
+          {
+            medicines: [
+              {
+                brand_name: privateValues[2],
+                salt: null,
+                strength: null,
+                quantity: null,
+                frequency: null,
+                food_timing: null,
+                duration_days: null,
+                confidence: "low",
+                field_confidence: fieldConfidence,
+              },
+            ],
+          },
+          "198.51.100.11",
+        ),
+      );
+      const unsupportedChat = await postSafety(
+        safetyRequest(
+          { medicines: [], chat_text: privateValues[3] },
+          "198.51.100.12",
+        ),
+      );
+
+      expect(safety.status).toBe(200);
+      expect(await safety.json()).toMatchObject({ status: "not_checked" });
+      expect(unsupportedChat.status).toBe(400);
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        privateValues[0],
+      );
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        privateValues[1],
+      );
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        privateValues[2],
+      );
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        privateValues[3],
+      );
+      expect(await fsPromises.readdir(isolatedLogDirectory)).toEqual([]);
+      expect(filesystemWriteAudit.paths).toEqual([]);
+    } finally {
+      await fsPromises.rm(isolatedLogDirectory, { recursive: true });
+    }
   });
 });

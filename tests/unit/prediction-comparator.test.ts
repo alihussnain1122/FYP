@@ -112,6 +112,58 @@ describe("PredictionComparator", () => {
     expect(result.has_low_conf_fields).toBe(true);
   });
 
+  it("nulls every non-voted field and flags it when extraction runs disagree", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(
+          ["TestDrugA", "TestDrugB"] as const,
+          ["TestDrugB", "TestDrugC"] as const,
+        ),
+        fc.constantFrom(
+          ["TEST_ONLY_SALT_A", "TEST_ONLY_SALT_B"] as const,
+          ["TEST_ONLY_SALT_B", "TEST_ONLY_SALT_C"] as const,
+        ),
+        fc.constantFrom(
+          ["TEST_ONLY_STRENGTH_A", "TEST_ONLY_STRENGTH_B"] as const,
+          ["TEST_ONLY_STRENGTH_B", "TEST_ONLY_STRENGTH_C"] as const,
+        ),
+        fc.constantFrom([1, 2] as const, [2, 3] as const),
+        (brandNames, salts, strengths, durations) => {
+          const result = new PredictionComparator().compare([
+            run([
+              medicine({
+                brand_name: brandNames[0],
+                salt: salts[0],
+                strength: strengths[0],
+                duration_days: durations[0],
+              }),
+            ]),
+            run([
+              medicine({
+                brand_name: brandNames[1],
+                salt: salts[1],
+                strength: strengths[1],
+                duration_days: durations[1],
+              }),
+            ]),
+          ]);
+          const item = result.items[0];
+          if (!item) throw new Error("Expected the close names to group.");
+
+          expect(item.brand_name).toBeNull();
+          expect(item.field_confidence.brand_name).toBe("low");
+          expect(item.salt).toBeNull();
+          expect(item.field_confidence.salt).toBe("low");
+          expect(item.strength).toBeNull();
+          expect(item.field_confidence.strength).toBe("low");
+          expect(item.duration_days).toBeNull();
+          expect(item.field_confidence.duration_days).toBe("low");
+          expect(result.has_low_conf_fields).toBe(true);
+        },
+      ),
+    );
+  });
+
   it("drops medicines seen in fewer than half of three or more runs", () => {
     const result = new PredictionComparator().compare([
       run([medicine(), medicine({ brand_name: "TestDrugB" })]),

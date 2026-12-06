@@ -287,6 +287,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       return;
     }
     let extractionSucceeded = false;
+    let discardCapture = false;
     try {
       const body = new FormData();
       body.append(
@@ -308,6 +309,7 @@ export function ScanClient({ demonstration }: ScanClientProps) {
           setErrorCode(event.code);
           setError(messages[errorMessageKeys[event.code]]);
           if (event.code === "retake_photo") {
+            discardCapture = true;
             void announce(messages.captureRetakeSpoken);
           }
           return;
@@ -326,6 +328,13 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       });
       if (extractionSucceeded) {
         await deleteTemporaryCapture(capture.storageId);
+      }
+      if (discardCapture) {
+        await deleteTemporaryCapture(capture.storageId);
+        setCapture(null);
+        setClarity(null);
+        if (cameraInput.current) cameraInput.current.value = "";
+        if (galleryInput.current) galleryInput.current.value = "";
       }
     } catch {
       setError(messages.extractError_internal);

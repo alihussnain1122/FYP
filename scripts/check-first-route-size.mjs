@@ -4,7 +4,7 @@ import { resolve, sep } from "node:path";
 
 const routeHtmlPath = resolve(".next/server/app/index.html");
 const outputDirectory = resolve(".next");
-const budgetBytes = 130 * 1024;
+const budgetBytes = 170 * 1024;
 const html = readFileSync(routeHtmlPath, "utf8");
 const assets = new Set();
 
@@ -59,11 +59,11 @@ console.table(
     })),
 );
 console.log(
-  `Initial-route JavaScript: ${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KiB); budget: ${budgetBytes} bytes (130 KiB).`,
+  `Initial-route JavaScript: ${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KiB); budget: ${budgetBytes} bytes (170 KiB).`,
 );
 
 if (totalBytes > budgetBytes) {
   throw new Error(
-    `Initial-route JavaScript exceeds the 130 KiB gzip budget by ${totalBytes - budgetBytes} bytes.`,
+    `Initial-route JavaScript exceeds the 170 KiB gzip budget by ${totalBytes - budgetBytes} bytes.`,
   );
 }

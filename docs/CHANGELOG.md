@@ -24,12 +24,13 @@
 - `PredictionComparator` voting limited to Table 4.5's quantity, frequency, and food fields, with property-based tests; deterministic safety checking and `/api/safety`.
 - Urdu/English extraction progress, spoken status, a production demonstration label for mock mode, and INV-10 handling for missing or unreviewed medical data.
 - Synthetic-only test fixtures and a production-output scan that rejects fixture markers.
-- Opt-in bundle analysis, a strict 130 KiB first-route gzip checker, and a five-run Lighthouse command for a deployed HTTPS preview.
+- Phase 2 owner conditions: restore the 170 KiB first-route budget, null/flag disagreeing non-voted fields, add the slow-provider percentile harness, privacy write/log assertions, and temporary-capture deletion on discard or retake rejection.
+- Opt-in bundle analysis, a strict first-route gzip checker set to the guide's 170 KiB budget (owner-approved), and a five-run Lighthouse command for a deployed HTTPS preview.
 - Deferred English dictionary and IndexedDB repository loading, with speech controls and the installation flow split from the initial home-route bundle.
 
 ### Performance gate status
 
-- The pre-Phase-2 first-route JavaScript measured 144,717 bytes gzip, 11,597 bytes over the 130 KiB gate; the strict CI budget check remains unresolved.
+- The Phase 2 first-route JavaScript measured 145,485 bytes gzip, within the guide's 170 KiB budget. PDF.js remains excluded from the initial route through lazy loading.
 - A deployed five-run Lighthouse median is pending a Vercel preview URL. Local runs are diagnostic only.
 
 ### Deferred

@@ -26,6 +26,50 @@ function syntheticPdf(): Buffer {
   return Buffer.from(document);
 }
 
+async function temporaryCaptureCount(page: import("@playwright/test").Page) {
+  return page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("rehbar-e-sehat");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const records = await new Promise<Array<{ prescription_id: string }>>(
+      (resolve, reject) => {
+        const request = database
+          .transaction("prescription", "readonly")
+          .objectStore("prescription")
+          .getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      },
+    );
+    database.close();
+    return records.filter((record) =>
+      record.prescription_id.startsWith("temporary-capture:"),
+    ).length;
+  });
+}
+
+async function syntheticClearJpeg(
+  page: import("@playwright/test").Page,
+): Promise<Buffer> {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Synthetic image canvas is unavailable.");
+    for (let y = 0; y < canvas.height; y += 8) {
+      for (let x = 0; x < canvas.width; x += 8) {
+        context.fillStyle = (x + y) % 16 === 0 ? "#222222" : "#dddddd";
+        context.fillRect(x, y, 8, 8);
+      }
+    }
+    return canvas.toDataURL("image/jpeg", 0.9);
+  });
+  return Buffer.from(dataUrl.split(",")[1], "base64");
+}
+
 test("the scan screen passes axe checks", async ({ page }) => {
   await page.goto("/scan");
   await expect(
@@ -129,4 +173,54 @@ test("the image stays local until extraction is explicitly started", async ({
   ).toBeVisible();
   expect(extractionRequests).toHaveLength(1);
   expect(uploadedImageContainedExif).toBe(false);
+});
+
+test("discarding a capture removes its temporary on-device image", async ({
+  page,
+}) => {
+  await page.goto("/scan");
+  await page.getByLabel("گیلری سے تصویر منتخب کریں").setInputFiles({
+    name: "synthetic.pdf",
+    mimeType: "application/pdf",
+    buffer: syntheticPdf(),
+  });
+  await expect(
+    page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
+  ).toBeVisible();
+  await expect.poll(() => temporaryCaptureCount(page)).toBe(1);
+
+  await page.getByRole("button", { name: "دوبارہ تصویر لیں" }).click();
+
+  await expect.poll(() => temporaryCaptureCount(page)).toBe(0);
+});
+
+test("a retake_photo extraction rejection deletes its temporary image", async ({
+  page,
+}) => {
+  await page.route("**/api/extract", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      body: `event: error\ndata: ${JSON.stringify({ type: "error", code: "retake_photo", retryable: true })}\n\n`,
+    }),
+  );
+  await page.goto("/scan");
+  await page.getByLabel("گیلری سے تصویر منتخب کریں").setInputFiles({
+    name: "synthetic.jpg",
+    mimeType: "image/jpeg",
+    buffer: await syntheticClearJpeg(page),
+  });
+  await expect(
+    page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }),
+  ).toBeEnabled();
+  await expect.poll(() => temporaryCaptureCount(page)).toBe(1);
+
+  await page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }).click();
+
+  await expect(
+    page.getByText("تصویر واضح طور پر پڑھی نہیں جا سکی۔ واضح تصویر دوبارہ لیں"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
+  ).toHaveCount(0);
+  await expect.poll(() => temporaryCaptureCount(page)).toBe(0);
 });
