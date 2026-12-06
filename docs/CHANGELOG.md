@@ -37,3 +37,25 @@
 
 - Clinical reference, interaction, and plausibility seed data remain empty and `pending_clinical_review`; no model integration is included.
 - Review of drafted Urdu strings, clarity-threshold review, hosting-plan confirmation, real-device checks, and deployed performance evidence remain outstanding.
+
+## Unreleased — Phase 3 review and alarms
+
+### Added
+
+- F6 prescription review with editable fields, low-confidence resolution, validation, spoken review, warning acknowledgement, reject/discard, and atomic confirmation.
+- Explicit tap and spoken acknowledgement when safety is `not_checked`; the status remains visible on confirmed prescriptions and alarm surfaces.
+- F7 frequency parsing, schedule preferences, editable alarm times, duration-derived dates, optional local medicine-box photos, and confirmed-only alarm creation.
+- F8 absolute-time reconciliation, local notifications, wake-lock support where available, Taken/Snooze actions, repeat/missed handling, and persistent dose logs.
+- Saved-prescription search/details/delete and alarm count/list/toggle/edit flows; prescription deletion removes linked alarms/photos while retaining append-only dose history.
+- Urdu ring-screen screenshots at 360x640, 390x844, and 430x932, plus an Android Chrome/iPhone Safari real-device checklist.
+- Dedicated ring-route spacing keeps both response actions visible at all three screenshot viewports.
+- Idempotent IndexedDB upgrade checks that restore missing stores and indexes while preserving existing records.
+- Visible extraction errors that remain visible when Urdu speech is unavailable, rather than being replaced by the speech fallback notice.
+
+### Validation and limitations
+
+- `npm run verify`: passed lint, emoji scan, formatting, typecheck, 90 unit tests, and production build.
+- `npm run test:e2e`: 51 passed, 9 intentional platform/project skips, no failures. The Phase 3 review/alarm journey passed on Chromium and WebKit desktop/mobile; axe ran for review/ring in Chromium projects.
+- `npm run audit`: zero vulnerabilities.
+- `npm run check:first-route-size`: 148,812 bytes gzip (145.3 KiB), under the 170 KiB gate.
+- Physical-device alarm delivery and deployed Lighthouse results remain unverified; browser emulation does not prove background delivery.
