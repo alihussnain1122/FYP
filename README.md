@@ -1,6 +1,6 @@
 # Rehbar e Sehat
 
-Rehbar e Sehat is an Urdu-first Progressive Web App scaffolded from the approved design sources. Phase 1 provides the UI foundation, PWA shell, local profile preferences, shared speech controls, and storage schema. It contains no medical seed data and does not integrate an AI model or OCR provider.
+Rehbar e Sehat is an Urdu-first Progressive Web App scaffolded from the approved design sources. Phase 1 provides the UI foundation, PWA shell, local profile preferences, shared speech controls, and storage schema. Phase 2 adds local prescription capture and preprocessing, the server-side extraction boundary, voting, and deterministic safety checks. Clinical seed data remains empty and pending review; this repository does not integrate a model or OCR provider.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ npm ci
 npx playwright install chromium webkit
 ```
 
-`.env.example` contains variable names only. Phase 1 does not require environment values. Never commit secrets or real health data.
+`.env.example` contains variable names only. In development the mock provider is the default. Set `MODEL_PROVIDER=mock` in a production demo to show the required “Demonstration data” label. The custom provider is an offline stub and throws `ModelNotConfiguredError`; do not add provider credentials until an owner-approved adapter is implemented. Never commit secrets or real health data.
 
 ## Development
 
@@ -37,9 +37,14 @@ npm test
 npm run test:e2e
 npm run audit
 npm run verify
+npm run check:first-route-size
+npm run check:production-fixtures
+npm run analyze:bundle
 ```
 
-Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build.
+Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build. CI runs the strict 170 KiB first-route budget and production-fixture checks after building. PDF.js remains excluded from the initial route through lazy loading.
+
+The `/scan` screen preprocesses camera/gallery images and the first PDF page on-device, strips metadata by re-encoding, and stores the temporary image in IndexedDB. Nothing is sent until the user explicitly starts extraction. `/api/extract` streams progress and typed errors; the custom provider is not configured in this repository. `/api/safety` returns `not_checked` while the required clinical data is missing or unreviewed. Do not interpret that status as “no issues found.”
 
 For the mobile Lighthouse report, first build and start the production server:
 
@@ -55,6 +60,14 @@ npm run lighthouse:mobile
 ```
 
 The report is written to `docs/testing/lighthouse-mobile.html`. Lighthouse 13 no longer includes a PWA/installability category; manifest, icon, service-worker, cache, and offline-shell prerequisites are checked by Playwright instead. Real Android Chrome and iOS Safari installation still require device verification.
+
+For five mobile Lighthouse runs against a deployed Vercel preview, import the GitHub repository into Vercel, keep the Next.js preset and default `npm run build` command, deploy the `feat/phase-2-extraction` branch, then run:
+
+```powershell
+npm run lighthouse:five -- https://<your-vercel-preview-url>
+```
+
+The script writes medians and per-run long-task/script details to `docs/testing/phase2-lighthouse-five-run.json`. Do not substitute localhost results for the deployed median.
 
 ## Scope and safety
 

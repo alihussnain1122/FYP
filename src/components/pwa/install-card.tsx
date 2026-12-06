@@ -1,13 +1,15 @@
 "use client";
 
-import { Button, Card, SpeakButton, StatusBanner } from "@/components/ui";
+import { SpeakButton } from "@/components/ui/speech-controls";
+import { Button, Card, StatusBanner } from "@/components/ui";
 import { Pictogram } from "@/components/pictograms/sprite";
 import { useI18n } from "@/lib/i18n/provider";
-import { usePwa } from "./provider";
+import { useInstallFlow } from "./use-install-flow";
 
 export function InstallCard() {
   const { messages } = useI18n();
-  const { canInstall, installError, isIos, isStandalone, install } = usePwa();
+  const { canInstall, installError, isIos, isStandalone, install } =
+    useInstallFlow(messages);
 
   return (
     <Card className="install-card">

@@ -1,7 +1,14 @@
+// @vitest-environment node
+
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/lib/storage/database";
 import { ProfileRepository } from "@/lib/storage/repositories";
+import {
+  deleteTemporaryCapture,
+  getTemporaryCapture,
+  saveTemporaryCapture,
+} from "@/lib/storage/capture-repository";
 
 const databaseName = "rehbar-foundations-test";
 let factory: IDBFactory;
@@ -73,5 +80,25 @@ describe("IndexedDB schema and repositories", () => {
     expect((await profiles.getOrCreate()).preferred_language).toBe("en");
     expect(database.version).toBeGreaterThan(1);
     database.close();
+  });
+
+  it("stores and deletes temporary prescription captures only on-device", async () => {
+    factory = new IDBFactory();
+    const image = new Blob([Uint8Array.from([1, 2, 3])], {
+      type: "image/jpeg",
+    });
+    const saved = await saveTemporaryCapture(image, factory, databaseName);
+
+    expect(saved.id).toMatch(/^temporary-capture:/);
+    const restored = await getTemporaryCapture(saved.id, factory, databaseName);
+    expect(restored?.id).toBe(saved.id);
+    expect(restored?.image.type).toBe(image.type);
+    expect(await restored?.image.arrayBuffer()).toEqual(
+      await image.arrayBuffer(),
+    );
+    await deleteTemporaryCapture(saved.id, factory, databaseName);
+    expect(
+      await getTemporaryCapture(saved.id, factory, databaseName),
+    ).toBeNull();
   });
 });

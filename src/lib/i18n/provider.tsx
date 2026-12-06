@@ -9,12 +9,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getMessages, isLocale, type Locale } from "./catalog";
-import { ProfileRepository } from "@/lib/storage/repositories";
+import {
+  getDefaultMessages,
+  isLocale,
+  loadMessages,
+  type Locale,
+  type Messages,
+} from "./catalog";
 
 interface I18nContextValue {
   locale: Locale;
-  messages: ReturnType<typeof getMessages>;
+  messages: Messages;
   persistenceError: string | null;
   changeLocale(locale: Locale): Promise<void>;
 }
@@ -23,23 +28,30 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>("ur");
+  const [messages, setMessages] = useState<Messages>(getDefaultMessages);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
-  const messages = useMemo(() => getMessages(locale), [locale]);
 
   useEffect(() => {
     let active = true;
 
     async function loadLocale() {
       try {
+        const { ProfileRepository } =
+          await import("@/lib/storage/repositories");
         const profile = await new ProfileRepository(
           window.indexedDB,
         ).getOrCreate();
         if (active && isLocale(profile.preferred_language)) {
-          setLocale(profile.preferred_language);
+          const preferredLocale = profile.preferred_language;
+          const preferredMessages = await loadMessages(preferredLocale);
+          if (!active) return;
+          setLocale(preferredLocale);
+          setMessages(preferredMessages);
         }
-      } catch {
+      } catch (error) {
+        console.error("Language preference could not be loaded.", error);
         if (active) {
-          setPersistenceError(getMessages(locale).storageError);
+          setPersistenceError(getDefaultMessages().storageError);
         }
       }
     }
@@ -48,7 +60,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [locale]);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -57,13 +69,17 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
     try {
+      const nextMessages = await loadMessages(nextLocale);
+      const { ProfileRepository } = await import("@/lib/storage/repositories");
       await new ProfileRepository(window.indexedDB).setPreferredLanguage(
         nextLocale,
       );
       setLocale(nextLocale);
+      setMessages(nextMessages);
       setPersistenceError(null);
-    } catch {
-      setPersistenceError(getMessages(nextLocale).storageError);
+    } catch (error) {
+      console.error("Language preference could not be saved.", error);
+      setPersistenceError(getDefaultMessages().storageError);
     }
   }, []);
 

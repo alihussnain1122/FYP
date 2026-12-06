@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader } from "@/components/ui";
+import { PageHeader, Tile } from "@/components/ui";
 import { useI18n } from "@/lib/i18n/provider";
 
 export default function Home() {
@@ -9,6 +9,14 @@ export default function Home() {
     <section className="home-page" aria-labelledby="home-title">
       <PageHeader title={messages.greeting} titleId="home-title" />
       <p className="home-description">{messages.homeDescription}</p>
+      <div className="tile-grid">
+        <Tile
+          description={messages.scanInstructions}
+          href="/scan"
+          icon="icon-camera"
+          title={messages.tileScan}
+        />
+      </div>
     </section>
   );
 }
