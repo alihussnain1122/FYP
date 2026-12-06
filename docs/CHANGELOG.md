@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Phase 1 Foundations
+## v0.1.0-foundations — Phase 1 Foundations
 
 ### Added
 
@@ -13,6 +13,19 @@
 - Focused unit, component, E2E, axe, manifest, and offline/service-worker checks; Lighthouse mobile audit tooling.
 - Glyph-subset self-hosted Urdu/Latin fonts, retained `font-display: swap`, and preload only the critical Urdu font; documented measured Lighthouse byte and score results.
 - WebKit now runs the same service-worker, API-cache-exclusion, and offline-navigation assertions as Chromium.
+
+## Unreleased — Phase 2 performance preflight
+
+### Added
+
+- Opt-in bundle analysis, a strict 130 KiB first-route gzip checker, and a five-run Lighthouse command for a deployed HTTPS preview.
+- Deferred English dictionary and IndexedDB repository loading, with speech controls and the installation flow split from the initial home-route bundle.
+
+### Performance gate status
+
+- First-route JavaScript decreased from 148,252 to 144,717 bytes gzip (3,535 bytes); the CI budget check correctly fails because the result remains 11,597 bytes over 130 KiB.
+- One local production Lighthouse diagnostic scored 70 Performance, 100 Accessibility, and 100 Best Practices. It is not a deployed five-run median; the deployed measurement is pending a Vercel preview URL.
+- No Phase 2 extraction or safety feature code has been started.
 
 ### Deferred
 

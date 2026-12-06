@@ -1,6 +1,6 @@
 # Rehbar e Sehat
 
-Rehbar e Sehat is an Urdu-first Progressive Web App scaffolded from the approved design sources. Phase 1 provides the UI foundation, PWA shell, local profile preferences, shared speech controls, and storage schema. It contains no medical seed data and does not integrate an AI model or OCR provider.
+Rehbar e Sehat is an Urdu-first Progressive Web App scaffolded from the approved design sources. Phase 1 provides the UI foundation, PWA shell, local profile preferences, shared speech controls, and storage schema. It contains no medical seed data and does not integrate an AI model or OCR provider. Phase 2 is authorized; performance prerequisites are documented in `docs/PHASE2_PERFORMANCE.md`.
 
 ## Requirements
 
@@ -37,9 +37,11 @@ npm test
 npm run test:e2e
 npm run audit
 npm run verify
+npm run check:first-route-size
+npm run analyze:bundle
 ```
 
-Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build.
+Playwright tests cover Chromium and WebKit desktop/mobile profiles and run axe checks. `npm run verify` runs linting, the emoji check, formatting, type-checking, unit/component tests, and a production build. CI runs the strict first-route budget check separately after building; it currently fails until the 130 KiB target is met.
 
 For the mobile Lighthouse report, first build and start the production server:
 
@@ -55,6 +57,14 @@ npm run lighthouse:mobile
 ```
 
 The report is written to `docs/testing/lighthouse-mobile.html`. Lighthouse 13 no longer includes a PWA/installability category; manifest, icon, service-worker, cache, and offline-shell prerequisites are checked by Playwright instead. Real Android Chrome and iOS Safari installation still require device verification.
+
+For five mobile Lighthouse runs against a deployed Vercel preview, import the GitHub repository into Vercel, keep the Next.js preset and default `npm run build` command, deploy the `feat/phase-2-extraction` branch, then run:
+
+```powershell
+npm run lighthouse:five -- https://<your-vercel-preview-url>
+```
+
+The script writes medians and per-run long-task/script details to `docs/testing/phase2-lighthouse-five-run.json`. Do not substitute localhost results for the deployed median.
 
 ## Scope and safety
 

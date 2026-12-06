@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  AudioIndicator,
   Button,
   Card,
   ConfidenceBadge,
@@ -14,16 +13,19 @@ import {
   ProgressStepper,
   SegmentedControl,
   Skeleton,
-  SpeakButton,
   StatusBanner,
   TextField,
   Tile,
   TimePicker,
   Toast,
   Toggle,
-  VoiceControl,
   WarningCard,
 } from "@/components/ui";
+import {
+  AudioIndicator,
+  SpeakButton,
+  VoiceControl,
+} from "@/components/ui/speech-controls";
 import { InstallCard } from "@/components/pwa/install-card";
 import { Pictogram, type PictogramName } from "@/components/pictograms/sprite";
 import { useI18n } from "@/lib/i18n/provider";

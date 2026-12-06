@@ -54,6 +54,9 @@ jobs:
       - name: Build production app
         run: npm run build
 
+      - name: Check first-route JavaScript budget
+        run: npm run check:first-route-size
+
       - name: Start production app for Lighthouse
         run: npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/rehbar-next-start.log 2>&1 &
 

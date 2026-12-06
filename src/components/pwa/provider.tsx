@@ -11,53 +11,19 @@ import {
   type ReactNode,
 } from "react";
 import { useI18n } from "@/lib/i18n/provider";
-
-interface InstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
+import {
+  captureInstallPrompt,
+  clearInstallPrompt,
+} from "./install-prompt-store";
 
 interface PwaContextValue {
-  canInstall: boolean;
-  installError: string | null;
-  isIos: boolean;
-  isStandalone: boolean;
   serviceWorkerError: string | null;
   updateAvailable: boolean;
   updateError: string | null;
-  install(): Promise<void>;
   applyUpdate(): void;
 }
 
 const PwaContext = createContext<PwaContextValue | null>(null);
-
-function isStandaloneDisplay(): boolean {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    ("standalone" in window.navigator &&
-      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-        true)
-  );
-}
-
-function isIosDevice(): boolean {
-  return (
-    /iPad|iPhone|iPod/.test(window.navigator.userAgent) ||
-    (window.navigator.platform === "MacIntel" &&
-      window.navigator.maxTouchPoints > 1)
-  );
-}
-
-function subscribeToStandaloneChanges(callback: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const displayMode = window.matchMedia("(display-mode: standalone)");
-  window.addEventListener("appinstalled", callback);
-  displayMode.addEventListener("change", callback);
-  return () => {
-    window.removeEventListener("appinstalled", callback);
-    displayMode.removeEventListener("change", callback);
-  };
-}
 
 function subscribeToStaticDeviceState(): () => void {
   return () => {};
@@ -73,19 +39,6 @@ function getServiceWorkerSupport(): boolean {
 
 export function PwaProvider({ children }: { children: ReactNode }) {
   const { messages } = useI18n();
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(
-    null,
-  );
-  const isStandalone = useSyncExternalStore(
-    subscribeToStandaloneChanges,
-    isStandaloneDisplay,
-    getServerDeviceState,
-  );
-  const isIos = useSyncExternalStore(
-    subscribeToStaticDeviceState,
-    isIosDevice,
-    getServerDeviceState,
-  );
   const serviceWorkerSupported = useSyncExternalStore(
     subscribeToStaticDeviceState,
     getServiceWorkerSupport,
@@ -95,7 +48,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     useState<ServiceWorkerRegistration | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const [installError, setInstallError] = useState<string | null>(null);
   const [registrationFailed, setRegistrationFailed] = useState(false);
   const serviceWorkerError =
     registrationFailed ||
@@ -106,10 +58,10 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleInstallPrompt = (event: Event) => {
       event.preventDefault();
-      setInstallPrompt(event as InstallPromptEvent);
+      captureInstallPrompt(event);
     };
     const handleInstalled = () => {
-      setInstallPrompt(null);
+      clearInstallPrompt();
     };
 
     window.addEventListener("beforeinstallprompt", handleInstallPrompt);
@@ -162,22 +114,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const install = useCallback(async () => {
-    if (!installPrompt) {
-      setInstallError(messages.installManual);
-      return;
-    }
-    try {
-      await installPrompt.prompt();
-      await installPrompt.userChoice;
-      setInstallPrompt(null);
-      setInstallError(null);
-    } catch (error) {
-      console.error("PWA installation prompt failed.", error);
-      setInstallError(messages.installError);
-    }
-  }, [installPrompt, messages.installError, messages.installManual]);
-
   const applyUpdate = useCallback(() => {
     const waitingWorker = registration?.waiting;
     if (!waitingWorker) {
@@ -195,27 +131,12 @@ export function PwaProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      canInstall: Boolean(installPrompt),
-      installError,
-      isIos,
-      isStandalone,
       serviceWorkerError,
       updateAvailable,
       updateError,
-      install,
       applyUpdate,
     }),
-    [
-      applyUpdate,
-      install,
-      installError,
-      installPrompt,
-      isIos,
-      isStandalone,
-      serviceWorkerError,
-      updateAvailable,
-      updateError,
-    ],
+    [applyUpdate, serviceWorkerError, updateAvailable, updateError],
   );
 
   return <PwaContext.Provider value={value}>{children}</PwaContext.Provider>;

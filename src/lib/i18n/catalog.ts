@@ -3,14 +3,15 @@ import ur from "./ur.json";
 
 export type Locale = "ur" | "en";
 export type MessageKey = keyof typeof ur;
+export type Messages = Record<MessageKey, string>;
 
-const dictionaries = {
-  ur,
-  en,
-} satisfies Record<Locale, Record<MessageKey, string>>;
+export function getDefaultMessages(): Messages {
+  return ur;
+}
 
-export function getMessages(locale: Locale): Record<MessageKey, string> {
-  return dictionaries[locale];
+export async function loadMessages(locale: Locale): Promise<Messages> {
+  if (locale === "ur") return ur;
+  return (await import("./en.json")).default;
 }
 
 export function isLocale(value: string): value is Locale {
