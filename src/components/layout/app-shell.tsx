@@ -2,17 +2,89 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePwa } from "@/components/pwa/provider";
 import { Button, BottomNavigation, StatusBanner } from "@/components/ui";
 import { Pictogram } from "@/components/pictograms/sprite";
+
+type AlarmRingOverlayComponent = ComponentType<{
+  alarmId: string;
+  onFinished: () => void;
+}>;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { messages, persistenceError } = useI18n();
   const { updateAvailable, updateError, serviceWorkerError, applyUpdate } =
     usePwa();
+  const [ring, setRing] = useState<{
+    alarmId: string;
+    sequence: number;
+  } | null>(null);
+  const [RingOverlay, setRingOverlay] =
+    useState<AlarmRingOverlayComponent | null>(null);
+  const [alarmSchedulerError, setAlarmSchedulerError] = useState(false);
+  const [alarmMissedNotice, setAlarmMissedNotice] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let stopScheduler: (() => void) | null = null;
+    const handleDue = (event: Event) => {
+      const alarmId = (event as CustomEvent<{ alarmId?: unknown }>).detail
+        ?.alarmId;
+      if (typeof alarmId !== "string" || pathname === "/alarms/ring") return;
+      setAlarmMissedNotice(false);
+      setRing((current) => ({
+        alarmId,
+        sequence: current?.alarmId === alarmId ? current.sequence + 1 : 1,
+      }));
+      void import("@/components/alarms/alarm-ring-overlay")
+        .then((module) => {
+          if (active) setRingOverlay(() => module.AlarmRingOverlay);
+        })
+        .catch(() => setAlarmSchedulerError(true));
+    };
+    const handleMissed = (event: Event) => {
+      const alarmId = (event as CustomEvent<{ alarmId?: unknown }>).detail
+        ?.alarmId;
+      if (typeof alarmId !== "string") return;
+      setRing((current) => (current?.alarmId === alarmId ? null : current));
+      setAlarmMissedNotice(true);
+    };
+    const handleSchedulerError = () => setAlarmSchedulerError(true);
+
+    window.addEventListener("rehbar:alarm-due", handleDue);
+    window.addEventListener("rehbar:alarm-missed", handleMissed);
+    window.addEventListener(
+      "rehbar:alarm-scheduler-error",
+      handleSchedulerError,
+    );
+    void import("@/lib/alarms/alarm-scheduler")
+      .then(({ startAlarmScheduler }) => {
+        if (active) stopScheduler = startAlarmScheduler();
+      })
+      .catch(() => {
+        if (active) setAlarmSchedulerError(true);
+      });
+
+    return () => {
+      active = false;
+      stopScheduler?.();
+      window.removeEventListener("rehbar:alarm-due", handleDue);
+      window.removeEventListener("rehbar:alarm-missed", handleMissed);
+      window.removeEventListener(
+        "rehbar:alarm-scheduler-error",
+        handleSchedulerError,
+      );
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== "/alarms/ring") return;
+    const timer = window.setTimeout(() => setRing(null), 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
 
   const navigation = [
     { href: "/", icon: "icon-home" as const, label: messages.navHome },
@@ -68,14 +140,38 @@ export function AppShell({ children }: { children: ReactNode }) {
         {updateError ? (
           <StatusBanner tone="danger">{updateError}</StatusBanner>
         ) : null}
+        {alarmSchedulerError ? (
+          <StatusBanner tone="caution">
+            {messages.alarmSchedulerError}
+          </StatusBanner>
+        ) : null}
+        {alarmMissedNotice ? (
+          <StatusBanner tone="caution">{messages.alarmMissed}</StatusBanner>
+        ) : null}
       </div>
-      <main className="app-content" id="main-content">
+      <main
+        className={
+          pathname === "/alarms/ring"
+            ? "app-content app-content--alarm-ring"
+            : "app-content"
+        }
+        id="main-content"
+      >
         {children}
       </main>
-      <BottomNavigation
-        ariaLabel={messages.navigationLabel}
-        items={navigation}
-      />
+      {pathname === "/alarms/ring" ? null : (
+        <BottomNavigation
+          ariaLabel={messages.navigationLabel}
+          items={navigation}
+        />
+      )}
+      {ring && RingOverlay && pathname !== "/alarms/ring" ? (
+        <RingOverlay
+          alarmId={ring.alarmId}
+          key={`${ring.alarmId}-${ring.sequence}`}
+          onFinished={() => setRing(null)}
+        />
+      ) : null}
     </>
   );
 }

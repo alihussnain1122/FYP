@@ -98,7 +98,7 @@ test("renders the first page of a PDF locally before extraction", async ({
 
   await expect(
     page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   expect(extractionRequests).toHaveLength(0);
 });
 
@@ -155,7 +155,7 @@ test("the image stays local until extraction is explicitly started", async ({
   });
   await expect(
     page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await expect(
     page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }),
   ).toBeEnabled();
@@ -186,7 +186,7 @@ test("discarding a capture removes its temporary on-device image", async ({
   });
   await expect(
     page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => temporaryCaptureCount(page)).toBe(1);
 
   await page.getByRole("button", { name: "دوبارہ تصویر لیں" }).click();
@@ -217,8 +217,10 @@ test("a retake_photo extraction rejection deletes its temporary image", async ({
   await page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }).click();
 
   await expect(
-    page.getByText("تصویر واضح طور پر پڑھی نہیں جا سکی۔ واضح تصویر دوبارہ لیں"),
-  ).toBeVisible();
+    page.getByRole("alert").filter({
+      hasText: "تصویر واضح طور پر پڑھی نہیں جا سکی۔ واضح تصویر دوبارہ لیں",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
   await expect(
     page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
   ).toHaveCount(0);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { Pictogram, type PictogramName } from "../pictograms/sprite";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "icon";
@@ -12,18 +12,21 @@ export function Button({
   type = "button",
   disabled = false,
   onClick,
+  buttonRef,
 }: {
   children: ReactNode;
   variant?: ButtonVariant;
   type?: "button" | "submit" | "reset";
   disabled?: boolean;
   onClick?: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
       className={`button button--${variant}`}
       disabled={disabled}
       onClick={onClick}
+      ref={buttonRef}
       type={type}
     >
       {children}

@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "rehbar-e-sehat";
-export const DATABASE_VERSION = 2;
+export const DATABASE_VERSION = 4;
 
 const stores = {
   user_profile: "user_id",
@@ -24,7 +24,7 @@ export function createDatabase(
   return new Promise((resolve, reject) => {
     const request = factory.open(name, DATABASE_VERSION);
 
-    request.onupgradeneeded = (event) => {
+    request.onupgradeneeded = () => {
       const database = request.result;
       const transaction = request.transaction;
 
@@ -33,19 +33,27 @@ export function createDatabase(
         return;
       }
 
-      if (event.oldVersion < 1) {
-        createStores(database);
-      }
-
-      if (event.oldVersion < 2) {
-        createStores(database);
-        addIndex(transaction, "prescription", "status", "status");
-        addIndex(transaction, "prescription", "captured_at", "captured_at");
-        addIndex(transaction, "alarm", "alarm_time", "alarm_time");
-        addIndex(transaction, "alarm", "is_active", "is_active");
-        addIndex(transaction, "alarm_log", "alarm_id", "alarm_id");
-        addIndex(transaction, "chat_message", "created_at", "created_at");
-      }
+      createStores(database);
+      addIndex(transaction, "prescription", "status", "status");
+      addIndex(transaction, "prescription", "captured_at", "captured_at");
+      addIndex(
+        transaction,
+        "prescription_item",
+        "prescription_id",
+        "prescription_id",
+      );
+      addIndex(
+        transaction,
+        "safety_warning",
+        "prescription_id",
+        "prescription_id",
+      );
+      addIndex(transaction, "alarm", "alarm_time", "alarm_time");
+      addIndex(transaction, "alarm", "is_active", "is_active");
+      addIndex(transaction, "alarm", "prescription_id", "prescription_id");
+      addIndex(transaction, "alarm", "next_fire_at", "next_fire_at");
+      addIndex(transaction, "alarm_log", "alarm_id", "alarm_id");
+      addIndex(transaction, "chat_message", "created_at", "created_at");
     };
 
     request.onsuccess = () => {

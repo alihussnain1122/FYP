@@ -86,7 +86,7 @@ test("the app shell meets install and offline-cache prerequisites", async ({
   expect(cachedApiUrls).toEqual([]);
 
   await page.context().setOffline(true);
-  await page.goto("/profile");
+  await page.goto("/offline-navigation-probe");
   await expect(
     page.getByRole("heading", { name: "السلام علیکم!" }),
   ).toBeVisible();

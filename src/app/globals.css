@@ -72,7 +72,8 @@ html[lang="en"] body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   color: inherit;
   font: inherit;
 }
@@ -164,6 +165,11 @@ a {
   min-height: calc(100dvh - 11rem);
   margin-inline: auto;
   padding-block: var(--space-5) calc(7rem + env(safe-area-inset-bottom));
+}
+
+.app-content--alarm-ring {
+  min-height: calc(100dvh - 4.25rem);
+  padding-block: var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
 }
 
 .page-header {
@@ -698,6 +704,106 @@ textarea.field__control {
   margin: 0;
 }
 
+.page-description,
+.prescription-list__footer p {
+  margin-block: 0 var(--space-4);
+  color: var(--color-muted);
+}
+
+.prescription-loading {
+  margin-block: var(--space-5);
+  color: var(--color-muted);
+}
+
+.prescription-list__section-heading,
+.prescription-list__card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.prescription-list__section-heading {
+  margin-block: var(--space-5) var(--space-3);
+}
+
+.prescription-list__section-heading h2,
+.prescription-list__card-heading h3,
+.prescription-detail__heading,
+.prescription-detail__item h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.prescription-list__section-heading span,
+.prescription-list__date {
+  color: var(--color-muted);
+}
+
+.prescription-list,
+.prescription-detail__items,
+.prescription-detail__warnings {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.prescription-list__card,
+.prescription-detail__summary,
+.prescription-detail__item,
+.prescription-list__footer {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.prescription-list__card-heading {
+  align-items: flex-start;
+}
+
+.prescription-list__status {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-brand-dark);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.prescription-list__date,
+.prescription-list__medicines,
+.prescription-detail__summary p,
+.prescription-list__footer p {
+  margin: 0;
+}
+
+.prescription-list__footer,
+.prescription-detail__heading,
+.prescription-detail__warnings {
+  margin-block-start: var(--space-5);
+}
+
+.prescription-detail__item dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.prescription-detail__item dl div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.7fr) 1fr;
+  gap: var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+  padding-block-end: var(--space-2);
+}
+
+.prescription-detail__item dt {
+  color: var(--color-muted);
+}
+
+.prescription-detail__item dd {
+  margin: 0;
+  font-weight: 700;
+}
+
 .modal {
   position: fixed;
   z-index: 30;
@@ -860,6 +966,291 @@ textarea.field__control {
   font-weight: 700;
 }
 
+.review-page,
+.create-alarms-page,
+.alarms-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.review-item {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.review-item h2,
+.review-warning h2,
+.alarm-plan h2,
+.confirmed-schedule-list h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.review-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.review-field--low {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 0.3rem double var(--color-caution);
+}
+
+.review-field .field__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.review-not-listed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.95rem;
+}
+
+.review-not-listed input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-brand);
+}
+
+.field__control[aria-invalid="true"] {
+  border: 2px solid var(--color-danger);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.review-prescription-image {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.review-prescription-image summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.review-prescription-image img {
+  display: block;
+  width: 100%;
+  max-height: 28rem;
+  object-fit: contain;
+}
+
+.review-warning {
+  display: grid;
+  gap: var(--space-3);
+  border-inline-start: 0.375rem solid var(--color-caution);
+}
+
+.review-warning p {
+  margin: 0;
+}
+
+.review-actions {
+  align-items: stretch;
+}
+
+.alarm-preferences {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.alarm-plan {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.alarm-plan p {
+  margin: 0;
+}
+
+.alarm-box-photo {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.alarm-box-photo__default {
+  width: 4rem;
+  height: 4rem;
+  color: var(--color-brand);
+}
+
+.alarm-box-photo img {
+  width: 10rem;
+  height: 10rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  object-fit: cover;
+}
+
+.alarm-notification-reminder {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.alarm-notification-reminder p {
+  margin: 0;
+}
+
+.alarm-today-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.alarm-today-count p {
+  flex: 1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.alarm-today-count strong {
+  min-width: 3rem;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--color-brand);
+  border-radius: var(--radius-medium);
+  color: var(--color-brand-dark);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.alarm-today-count__icon {
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-brand);
+}
+
+.alarm-list,
+.confirmed-schedule-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.alarm-list__item,
+.confirmed-schedule-list__item {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.alarm-list__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.alarm-list__heading > div {
+  flex: 1;
+}
+
+.alarm-list__heading h2,
+.alarm-list__heading p {
+  margin: 0;
+}
+
+.alarm-list__icon {
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-brand);
+}
+
+.alarm-edit-time {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.confirmed-schedule-list__item > .button {
+  justify-self: start;
+  text-decoration: none;
+}
+
+.alarm-ring {
+  display: grid;
+  width: min(100%, 34rem);
+  gap: var(--space-4);
+  margin-inline: auto;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.alarm-ring h1,
+.alarm-ring h2,
+.alarm-ring p {
+  margin: 0;
+}
+
+.alarm-ring h1 {
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+}
+
+.alarm-ring__medicine {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+.alarm-ring__photo,
+.alarm-ring__default {
+  width: min(62vw, 15rem);
+  height: min(62vw, 15rem);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-large);
+  object-fit: contain;
+}
+
+.alarm-ring__default {
+  padding: var(--space-5);
+  color: var(--color-brand);
+}
+
+.alarm-ring__dose {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.alarm-ring__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.alarm-ring-overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--space-3);
+  background: rgb(16 28 23 / 62%);
+}
+
+.alarm-ring--overlay {
+  width: min(100%, 34rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
 @keyframes audio-pulse {
   to {
     transform: scale(1.15);
@@ -880,6 +1271,36 @@ textarea.field__control {
 
   .app-content {
     padding-block-start: var(--space-6);
+  }
+
+  .alarm-ring__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 44rem) {
+  .alarm-ring {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .alarm-ring__photo,
+  .alarm-ring__default {
+    width: min(34vw, 8rem);
+    height: min(34vw, 8rem);
+  }
+
+  .alarm-ring__default {
+    padding: var(--space-2);
+  }
+
+  .alarm-ring__dose {
+    font-size: 1.25rem;
+  }
+
+  .alarm-ring__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
   }
 }
 

@@ -122,6 +122,7 @@ self.addEventListener("notificationclick", (event) => {
   const targetUrl =
     notificationUrl.origin === self.location.origin &&
     (notificationUrl.pathname === "/alarms" ||
+      notificationUrl.pathname === "/alarms/ring" ||
       notificationUrl.pathname.startsWith("/alarm/"))
       ? `${notificationUrl.pathname}${notificationUrl.search}`
       : "/alarms";
