@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createSpeechService,
   getSpeechCapabilities,
+  setDefaultSpeechRate,
   SpeechUnavailableError,
   type SpeechEnvironment,
 } from "@/services/speech";
@@ -79,6 +80,46 @@ describe("shared speech service", () => {
 
     expect(result).toBe("sample words");
     expect(recognitionLanguage).toBe("en");
+  });
+
+  it("applies profile voice speed and follows the output state path", async () => {
+    const stages: string[] = [];
+    let spokenRate = 0;
+    class Utterance {
+      lang = "";
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      constructor(public text: string) {}
+    }
+    const environment: SpeechEnvironment = {
+      SpeechSynthesisUtterance: Utterance,
+      speechSynthesis: {
+        speak: (utterance) => {
+          spokenRate = utterance.rate;
+          utterance.onend?.();
+        },
+        cancel: vi.fn(),
+      },
+    };
+
+    setDefaultSpeechRate(1.4);
+    try {
+      await createSpeechService(environment, (stage) =>
+        stages.push(stage),
+      ).speak("Saved details", "en");
+    } finally {
+      setDefaultSpeechRate(1);
+    }
+
+    expect(spokenRate).toBe(1.4);
+    expect(stages).toEqual([
+      "TextToSpeech",
+      "PlayAudio",
+      "DisplayText",
+      "Idle",
+    ]);
   });
 });
 

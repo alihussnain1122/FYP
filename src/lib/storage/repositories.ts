@@ -4,19 +4,35 @@ export interface UserProfile {
   user_id: "local-user";
   preferred_language: "ur" | "en";
   voice_speed: number;
+  numeral_style: "western" | "eastern";
   wake_time: string | null;
   breakfast_time: string | null;
   lunch_time: string | null;
   dinner_time: string | null;
   sleep_time: string | null;
+  alarm_repeat_interval_minutes: number;
   created_at: string;
 }
 
+export type UserProfileSettings = Partial<
+  Pick<
+    UserProfile,
+    | "voice_speed"
+    | "numeral_style"
+    | "wake_time"
+    | "breakfast_time"
+    | "lunch_time"
+    | "dinner_time"
+    | "sleep_time"
+    | "alarm_repeat_interval_minutes"
+  >
+>;
+
 export class Repository<T extends object> {
   constructor(
-    private readonly factory: IDBFactory,
+    protected readonly factory: IDBFactory,
     private readonly storeName: StoreName,
-    private readonly databaseName = DATABASE_NAME,
+    protected readonly databaseName = DATABASE_NAME,
   ) {}
 
   async get(key: IDBValidKey): Promise<T | undefined> {
@@ -79,22 +95,23 @@ export class ProfileRepository extends Repository<UserProfile> {
 
   async getOrCreate(): Promise<UserProfile> {
     const existing = await this.get("local-user");
-    if (existing) {
-      return existing;
-    }
-
-    const profile: UserProfile = {
+    const defaults: UserProfile = {
       user_id: "local-user",
       preferred_language: "ur",
       voice_speed: 1,
+      numeral_style: "western",
       wake_time: null,
       breakfast_time: null,
       lunch_time: null,
       dinner_time: null,
       sleep_time: null,
+      alarm_repeat_interval_minutes: 5,
       created_at: new Date().toISOString(),
     };
-    await this.put(profile);
+    const profile = { ...defaults, ...existing };
+    if (!existing || Object.keys(defaults).some((key) => !(key in existing))) {
+      await this.put(profile);
+    }
     return profile;
   }
 
@@ -105,5 +122,60 @@ export class ProfileRepository extends Repository<UserProfile> {
       ...(await this.getOrCreate()),
       preferred_language: language,
     });
+  }
+
+  async saveSettings(settings: UserProfileSettings): Promise<UserProfile> {
+    const current = await this.getOrCreate();
+    const next = { ...current, ...settings };
+    if (
+      !Number.isFinite(next.voice_speed) ||
+      next.voice_speed < 0.5 ||
+      next.voice_speed > 2 ||
+      !Number.isInteger(next.alarm_repeat_interval_minutes) ||
+      next.alarm_repeat_interval_minutes < 1 ||
+      next.alarm_repeat_interval_minutes > 30 ||
+      !["western", "eastern"].includes(next.numeral_style) ||
+      [
+        next.wake_time,
+        next.breakfast_time,
+        next.lunch_time,
+        next.dinner_time,
+        next.sleep_time,
+      ].some((time) => time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+    ) {
+      throw new Error("Profile settings are invalid.");
+    }
+    await this.put(next);
+    return next;
+  }
+
+  async getAlarmRepeatTimeoutMs(): Promise<number> {
+    const profile = await this.getOrCreate();
+    return profile.alarm_repeat_interval_minutes * 60_000;
+  }
+
+  async deleteAllData(): Promise<void> {
+    const database = await createDatabase(this.factory, this.databaseName);
+    try {
+      const storeNames = Array.from(database.objectStoreNames);
+      const transaction = database.transaction(storeNames, "readwrite");
+      const completed = new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () =>
+          reject(
+            transaction.error ?? new Error("Local data could not be deleted."),
+          );
+        transaction.onabort = () =>
+          reject(
+            transaction.error ?? new Error("Local data deletion was aborted."),
+          );
+      });
+      for (const storeName of storeNames) {
+        transaction.objectStore(storeName).clear();
+      }
+      await completed;
+    } finally {
+      database.close();
+    }
   }
 }

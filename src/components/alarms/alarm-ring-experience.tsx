@@ -12,10 +12,7 @@ import {
 } from "@/lib/alarms/alarm-repository";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import type { PrescriptionRecord } from "@/lib/storage/health-records";
-import {
-  createSpeechService,
-  getBrowserSpeechEnvironment,
-} from "@/services/speech";
+import { speakUrduWithRomanFallback } from "@/services/speech/urdu-speech";
 
 interface RingDetails {
   alarm: AlarmWithItem;
@@ -61,7 +58,7 @@ export function AlarmRingExperience({
   overlay?: boolean;
 }) {
   const router = useRouter();
-  const { messages } = useI18n();
+  const { messages, profile } = useI18n();
   const [details, setDetails] = useState<RingDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,47 +138,30 @@ export function AlarmRingExperience({
     if (!details) return;
     const text = `${messages.alarmRepeatNotice}، ${details.alarm.alarm.voice_text_ur}`;
     try {
-      await createSpeechService(getBrowserSpeechEnvironment()).speak(
+      const result = await speakUrduWithRomanFallback(
         text,
-        "ur",
+        profile?.voice_speed,
       );
-      setAudioNotice(null);
-    } catch {
-      try {
-        const response = await fetch("/api/translit", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-        if (!response.ok) throw new Error("transliteration-unavailable");
-        const payload: unknown = await response.json();
-        if (
-          typeof payload !== "object" ||
-          payload === null ||
-          !("romanUrdu" in payload) ||
-          typeof payload.romanUrdu !== "string"
-        ) {
-          throw new Error("transliteration-invalid");
-        }
-        await createSpeechService(getBrowserSpeechEnvironment()).speak(
-          payload.romanUrdu,
-          "en",
-        );
+      if (result !== "unavailable") {
         setAudioNotice(null);
-      } catch {
-        const chimePlayed = await playChime();
-        setAudioNotice(
-          chimePlayed
-            ? messages.alarmSpeakError
-            : messages.alarmAudioUnavailable,
-        );
+        return;
       }
+      const chimePlayed = await playChime();
+      setAudioNotice(
+        chimePlayed ? messages.alarmSpeakError : messages.alarmAudioUnavailable,
+      );
+    } catch {
+      const chimePlayed = await playChime();
+      setAudioNotice(
+        chimePlayed ? messages.alarmSpeakError : messages.alarmAudioUnavailable,
+      );
     }
   }, [
     details,
     messages.alarmAudioUnavailable,
     messages.alarmRepeatNotice,
     messages.alarmSpeakError,
+    profile,
   ]);
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,11 +17,17 @@ import {
   type Locale,
   type Messages,
 } from "./catalog";
+import type {
+  UserProfile,
+  UserProfileSettings,
+} from "@/lib/storage/repositories";
 
 interface I18nContextValue {
   locale: Locale;
   messages: Messages;
   persistenceError: string | null;
+  profile: UserProfile | null;
+  saveProfileSettings(settings: UserProfileSettings): Promise<void>;
   changeLocale(locale: Locale): Promise<void>;
 }
 
@@ -30,6 +37,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>("ur");
   const [messages, setMessages] = useState<Messages>(getDefaultMessages);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const localeChangeVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -41,12 +50,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         const profile = await new ProfileRepository(
           window.indexedDB,
         ).getOrCreate();
+        if (localeChangeVersion.current !== 0) return;
+        const speech = await import("@/services/speech");
+        speech.setDefaultSpeechRate(profile.voice_speed);
         if (active && isLocale(profile.preferred_language)) {
           const preferredLocale = profile.preferred_language;
           const preferredMessages = await loadMessages(preferredLocale);
-          if (!active) return;
+          if (!active || localeChangeVersion.current !== 0) {
+            return;
+          }
           setLocale(preferredLocale);
           setMessages(preferredMessages);
+          setProfile(profile);
         }
       } catch (error) {
         console.error("Language preference could not be loaded.", error);
@@ -68,14 +83,24 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
+    const version = ++localeChangeVersion.current;
     try {
       const nextMessages = await loadMessages(nextLocale);
+      if (version !== localeChangeVersion.current) return;
       const { ProfileRepository } = await import("@/lib/storage/repositories");
       await new ProfileRepository(window.indexedDB).setPreferredLanguage(
         nextLocale,
       );
+      if (version !== localeChangeVersion.current) return;
+      const savedProfile = await new ProfileRepository(
+        window.indexedDB,
+      ).getOrCreate();
+      if (version !== localeChangeVersion.current) return;
+      const speech = await import("@/services/speech");
+      speech.setDefaultSpeechRate(savedProfile.voice_speed);
       setLocale(nextLocale);
       setMessages(nextMessages);
+      setProfile(savedProfile);
       setPersistenceError(null);
     } catch (error) {
       console.error("Language preference could not be saved.", error);
@@ -83,9 +108,44 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const saveProfileSettings = useCallback(
+    async (settings: UserProfileSettings) => {
+      try {
+        const { ProfileRepository } =
+          await import("@/lib/storage/repositories");
+        const savedProfile = await new ProfileRepository(
+          window.indexedDB,
+        ).saveSettings(settings);
+        const speech = await import("@/services/speech");
+        speech.setDefaultSpeechRate(savedProfile.voice_speed);
+        setProfile(savedProfile);
+        setPersistenceError(null);
+      } catch (error) {
+        console.error("Profile settings could not be saved.", error);
+        setPersistenceError(getDefaultMessages().storageError);
+        throw error;
+      }
+    },
+    [],
+  );
+
   const value = useMemo(
-    () => ({ locale, messages, persistenceError, changeLocale }),
-    [changeLocale, locale, messages, persistenceError],
+    () => ({
+      locale,
+      messages,
+      persistenceError,
+      profile,
+      saveProfileSettings,
+      changeLocale,
+    }),
+    [
+      changeLocale,
+      locale,
+      messages,
+      persistenceError,
+      profile,
+      saveProfileSettings,
+    ],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

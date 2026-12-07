@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { POST as postExtract } from "@/app/api/extract/route";
 import { POST as postSafety } from "@/app/api/safety/route";
+import { POST as postVerify } from "@/app/api/verify/route";
+import { POST as postChat } from "@/app/api/chat/route";
 import { clearRateLimitsForTests } from "@/server/http/rate-limit";
 import { vi } from "vitest";
 
@@ -90,6 +92,40 @@ function safetyRequest(body: unknown, ip = "198.51.100.6"): Request {
   });
 }
 
+function chatRequest(body: unknown, ip = "198.51.100.13"): Request {
+  return new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-real-ip": ip,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function verifyRequest(): Request {
+  const form = new FormData();
+  form.append(
+    "image",
+    new File([jpegBytes], "box.jpg", { type: "image/jpeg" }),
+  );
+  form.append(
+    "medicines",
+    JSON.stringify([
+      {
+        item_id: "item-verify-test",
+        brand_name: "TestDrugA",
+        strength: "TEST_ONLY_STRENGTH",
+      },
+    ]),
+  );
+  return new Request("http://localhost/api/verify", {
+    method: "POST",
+    headers: { "x-real-ip": "198.51.100.14" },
+    body: form,
+  });
+}
+
 afterEach(() => {
   clearRateLimitsForTests();
 });
@@ -151,6 +187,33 @@ describe("API route validation and streaming", () => {
       status: "not_checked",
       warnings: [],
       reason: "no_medicines",
+    });
+  });
+
+  it("uses the mock provider contract for a valid medicine-box request", async () => {
+    const response = await postVerify(verifyRequest());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      match_status: "unreadable",
+      expiry_status: "unreadable",
+      matched_item_id: null,
+    });
+  });
+
+  it("raises an emergency result before any reasoning-provider answer", async () => {
+    const response = await postChat(
+      chatRequest({
+        question: "I have chest pain",
+        language: "en",
+        medicines: [],
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      red_flag: true,
+      used_item_ids: [],
     });
   });
 
@@ -276,10 +339,32 @@ describe("API route validation and streaming", () => {
           "198.51.100.12",
         ),
       );
+      const actualChat = await postChat(
+        chatRequest(
+          {
+            question: privateValues[3],
+            language: "en",
+            medicines: [
+              {
+                item_id: "PRIVATE_ITEM_ID",
+                medicine_name: privateValues[2],
+                strength: "PRIVATE_STRENGTH",
+                quantity: null,
+                frequency: null,
+                food_timing: null,
+                duration_days: null,
+              },
+            ],
+          },
+          "198.51.100.15",
+        ),
+      );
 
       expect(safety.status).toBe(200);
       expect(await safety.json()).toMatchObject({ status: "not_checked" });
       expect(unsupportedChat.status).toBe(400);
+      expect(actualChat.status).toBe(200);
+      await actualChat.json();
       expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
         privateValues[0],
       );
@@ -291,6 +376,12 @@ describe("API route validation and streaming", () => {
       );
       expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
         privateValues[3],
+      );
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        "PRIVATE_ITEM_ID",
+      );
+      expect(JSON.stringify(consoleInfo.mock.calls)).not.toContain(
+        "PRIVATE_STRENGTH",
       );
       expect(await fsPromises.readdir(isolatedLogDirectory)).toEqual([]);
       expect(filesystemWriteAudit.paths).toEqual([]);

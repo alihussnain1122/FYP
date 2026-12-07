@@ -18,9 +18,10 @@ import { karachiDate } from "@/lib/alarms/alarm-time";
 import { useI18n } from "@/lib/i18n/provider";
 import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
+import { formatNumerals } from "@/lib/locale/digits";
 
 export default function AlarmsPage() {
-  const { messages } = useI18n();
+  const { messages, profile } = useI18n();
   const alarmsRepository = useMemo(() => new AlarmRepository(), []);
   const healthRepository = useMemo(() => new HealthRepository(), []);
   const [alarms, setAlarms] = useState<AlarmWithItem[]>([]);
@@ -151,7 +152,9 @@ export default function AlarmsPage() {
           name="icon-alarm"
         />
         <p>{messages.alarmTodayCount}</p>
-        <strong aria-live="polite">{activeToday}</strong>
+        <strong aria-live="polite">
+          {formatNumerals(activeToday, profile?.numeral_style ?? "western")}
+        </strong>
       </Card>
 
       {permission !== "granted" ? (

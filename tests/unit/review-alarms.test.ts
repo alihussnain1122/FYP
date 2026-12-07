@@ -2,7 +2,11 @@
 
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { advanceDueAlarm, recordAlarmAction } from "@/lib/alarms/alarm-state";
+import {
+  advanceDueAlarm,
+  recordAlarmAction,
+  RESPONSE_TIMEOUT_MS,
+} from "@/lib/alarms/alarm-state";
 import {
   getDoseTime,
   parseFrequency,
@@ -235,11 +239,16 @@ describe("review confirmation validation and INV-01 alarms", () => {
           }
         },
       ),
+      { numRuns: 500 },
     );
   });
 });
 
 describe("alarm timing state machine", () => {
+  it("uses a five-minute default response repeat interval", () => {
+    expect(RESPONSE_TIMEOUT_MS).toBe(5 * 60_000);
+  });
+
   it("fires at the absolute time, snoozes for ten minutes, repeats three times, then logs missed", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-16T03:59:00.000Z"));
@@ -262,7 +271,7 @@ describe("alarm timing state machine", () => {
     expect(transition.ringTimes).toHaveLength(1);
     alarm = transition.alarm;
 
-    vi.advanceTimersByTime(4 * 60_000);
+    vi.advanceTimersByTime(20 * 60_000);
     transition = advanceDueAlarm(alarm, Date.now());
     expect(transition.ringTimes).toHaveLength(3);
     expect(transition.logs.map((log) => log.user_action)).toEqual(["missed"]);
@@ -273,7 +282,7 @@ describe("alarm timing state machine", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-16T04:00:00.000Z"));
     const initial = advanceDueAlarm(makeAlarm(), Date.now());
-    vi.advanceTimersByTime(5 * 60_000);
+    vi.advanceTimersByTime(20 * 60_000);
     const resumed = advanceDueAlarm(initial.alarm, Date.now());
     expect(resumed.ringTimes).toHaveLength(3);
     expect(resumed.logs[0]?.user_action).toBe("missed");

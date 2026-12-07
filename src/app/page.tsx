@@ -16,6 +16,12 @@ export default function Home() {
           icon="icon-camera"
           title={messages.tileScan}
         />
+        <Tile
+          href="/verify"
+          icon="icon-medicine-box"
+          title={messages.verifyTitle}
+        />
+        <Tile href="/ask" icon="icon-speaker" title={messages.chatTitle} />
       </div>
     </section>
   );

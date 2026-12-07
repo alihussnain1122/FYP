@@ -210,8 +210,11 @@ test("a retake_photo extraction rejection deletes its temporary image", async ({
     buffer: await syntheticClearJpeg(page),
   });
   await expect(
+    page.getByRole("img", { name: "منتخب کردہ نسخے کی تصویر" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
     page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }),
-  ).toBeEnabled();
+  ).toBeEnabled({ timeout: 15_000 });
   await expect.poll(() => temporaryCaptureCount(page)).toBe(1);
 
   await page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }).click();

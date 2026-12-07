@@ -81,6 +81,8 @@ function reasoningResult(
     grounded: true,
     red_flag: false,
     fallback: false,
+    used_item_ids: ["item-test"],
+    mentioned_medicine_names: ["TestDrugA"],
     ...overrides,
   };
 }

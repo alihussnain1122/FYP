@@ -4,6 +4,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/lib/storage/database";
 import { ProfileRepository } from "@/lib/storage/repositories";
+import { ChatRepository } from "@/lib/storage/chat-repository";
+import { VerificationRepository } from "@/lib/storage/verification-repository";
 import {
   deleteTemporaryCapture,
   getTemporaryCapture,
@@ -80,6 +82,109 @@ describe("IndexedDB schema and repositories", () => {
     expect((await profiles.getOrCreate()).preferred_language).toBe("en");
     expect(database.version).toBeGreaterThan(1);
     database.close();
+  });
+
+  it("persists profile alarm timing preferences", async () => {
+    factory = new IDBFactory();
+    const profiles = new ProfileRepository(factory, databaseName);
+
+    await profiles.saveSettings({ alarm_repeat_interval_minutes: 12 });
+
+    expect(await profiles.getAlarmRepeatTimeoutMs()).toBe(12 * 60_000);
+    expect((await profiles.getOrCreate()).alarm_repeat_interval_minutes).toBe(
+      12,
+    );
+  });
+
+  it("keeps chat local and supports explicit deletion", async () => {
+    factory = new IDBFactory();
+    const repository = new ChatRepository(factory, databaseName);
+    await repository.appendExchange(
+      {
+        message_id: "chat-user",
+        role: "user",
+        text: "PRIVATE_CHAT_TEXT",
+        used_item_ids: [],
+        created_at: "2026-03-16T00:00:00.000Z",
+      },
+      {
+        message_id: "chat-assistant",
+        role: "assistant",
+        text: "Local response",
+        used_item_ids: ["item-1"],
+        created_at: "2026-03-16T00:00:00.001Z",
+      },
+    );
+
+    expect(await repository.list()).toHaveLength(2);
+    await repository.clear();
+    expect(await repository.list()).toEqual([]);
+  });
+
+  it("stores verification history in IndexedDB", async () => {
+    factory = new IDBFactory();
+    const repository = new VerificationRepository(factory, databaseName);
+    await repository.save({
+      box_id: "box-1",
+      prescription_id: "prescription-1",
+      item_id: "item-1",
+      brand_name: "TestDrugA",
+      strength: "TEST_ONLY_STRENGTH",
+      expiry_date: "2027-01-01",
+      match_status: "match",
+      expiry_status: "valid",
+      image_blob: new ArrayBuffer(0),
+      checked_at: "2026-03-16T00:00:00.000Z",
+    });
+
+    await expect(repository.list("prescription-1")).resolves.toMatchObject([
+      { box_id: "box-1", item_id: "item-1", match_status: "match" },
+    ]);
+  });
+
+  it("deletes all locally stored profile and health data", async () => {
+    factory = new IDBFactory();
+    const profiles = new ProfileRepository(factory, databaseName);
+    const database = await createDatabase(factory, databaseName);
+    const transaction = database.transaction(
+      ["chat_message", "prescription"],
+      "readwrite",
+    );
+    transaction.objectStore("chat_message").put({
+      message_id: "delete-chat",
+      role: "user",
+      text: "PRIVATE_CHAT_TEXT",
+      used_item_ids: [],
+      created_at: "2026-03-16T00:00:00.000Z",
+    });
+    transaction.objectStore("prescription").put({
+      prescription_id: "delete-prescription",
+    });
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    database.close();
+
+    await profiles.deleteAllData();
+
+    const reopened = await createDatabase(factory, databaseName);
+    const counts = await Promise.all(
+      ["chat_message", "prescription", "user_profile"].map(
+        (storeName) =>
+          new Promise<number>((resolve, reject) => {
+            const request = reopened
+              .transaction(storeName, "readonly")
+              .objectStore(storeName)
+              .count();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          }),
+      ),
+    );
+    reopened.close();
+    expect(counts).toEqual([0, 0, 0]);
   });
 
   it("stores and deletes temporary prescription captures only on-device", async () => {

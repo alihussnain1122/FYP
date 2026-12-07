@@ -78,6 +78,8 @@ export class MockReasoningProvider implements ReasoningProvider {
       grounded: false,
       red_flag: false,
       fallback: true,
+      used_item_ids: [],
+      mentioned_medicine_names: [],
     }),
     private readonly transliterate?: (text: string) => string,
   ) {}

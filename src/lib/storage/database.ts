@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "rehbar-e-sehat";
-export const DATABASE_VERSION = 4;
+export const DATABASE_VERSION = 5;
 
 const stores = {
   user_profile: "user_id",
@@ -54,6 +54,13 @@ export function createDatabase(
       addIndex(transaction, "alarm", "next_fire_at", "next_fire_at");
       addIndex(transaction, "alarm_log", "alarm_id", "alarm_id");
       addIndex(transaction, "chat_message", "created_at", "created_at");
+      addIndex(transaction, "medicine_box", "item_id", "item_id");
+      addIndex(
+        transaction,
+        "medicine_box",
+        "prescription_id",
+        "prescription_id",
+      );
     };
 
     request.onsuccess = () => {

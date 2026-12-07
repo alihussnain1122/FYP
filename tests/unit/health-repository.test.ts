@@ -11,6 +11,7 @@ import type {
 } from "@/lib/storage/health-records";
 import { createDatabase } from "@/lib/storage/database";
 import { HealthRepository } from "@/lib/storage/health-repository";
+import { ProfileRepository } from "@/lib/storage/repositories";
 
 const databaseName = "rehbar-phase-3-test";
 let factory: IDBFactory;
@@ -71,6 +72,57 @@ afterEach(async () => {
 });
 
 describe("prescription review and atomic local storage", () => {
+  it("uses the saved profile repeat interval during alarm reconciliation", async () => {
+    factory = new IDBFactory();
+    const profileRepository = new ProfileRepository(factory, databaseName);
+    await profileRepository.saveSettings({
+      alarm_repeat_interval_minutes: 12,
+    });
+    const database = await createDatabase(factory, databaseName);
+    const now = Date.parse("2026-03-16T04:00:00.000Z");
+    const alarm = {
+      alarm_id: "alarm-repeat-profile",
+      prescription_id: "prescription-repeat-profile",
+      item_id: "item-repeat-profile",
+      box_id: null,
+      alarm_time: "09:00",
+      repeat_days: "daily" as const,
+      voice_text_ur: "Test-only reminder",
+      is_confirmed: true as const,
+      is_active: true,
+      start_date: "2026-03-16",
+      end_date: "2026-03-16",
+      timezone: "Asia/Karachi" as const,
+      next_fire_at: new Date(now).toISOString(),
+      next_fire_reason: "response_timeout" as const,
+      repeat_count: 0,
+      last_triggered_at: new Date(now - 1).toISOString(),
+      box_image_blob: null,
+    };
+    const seed = database.transaction("alarm", "readwrite");
+    seed.objectStore("alarm").put(alarm);
+    await new Promise<void>((resolve, reject) => {
+      seed.oncomplete = () => resolve();
+      seed.onerror = () => reject(seed.error);
+      seed.onabort = () => reject(seed.error);
+    });
+    database.close();
+
+    await new AlarmRepository(factory, databaseName).reconcileDue(now);
+
+    const check = await createDatabase(factory, databaseName);
+    const nextFireAt = await new Promise<string>((resolve, reject) => {
+      const request = check
+        .transaction("alarm", "readonly")
+        .objectStore("alarm")
+        .get(alarm.alarm_id);
+      request.onsuccess = () => resolve(request.result.next_fire_at);
+      request.onerror = () => reject(request.error);
+    });
+    check.close();
+    expect(Date.parse(nextFireAt)).toBe(now + 12 * 60_000);
+  });
+
   it("migrates a partially populated version-3 database without dropping stores", async () => {
     factory = new IDBFactory();
     const oldRequest = factory.open(databaseName, 3);
@@ -288,7 +340,7 @@ describe("prescription review and atomic local storage", () => {
     ).toBeNull();
   });
 
-  it("deletes confirmed prescription and alarms while preserving append-only history", async () => {
+  it("deletes a confirmed prescription and all linked records without orphans", async () => {
     factory = new IDBFactory();
     const repository = new HealthRepository(factory, databaseName);
     const alarmRepository = new AlarmRepository(factory, databaseName);
@@ -348,14 +400,80 @@ describe("prescription review and atomic local storage", () => {
       "taken",
       Date.parse("2026-03-16T04:00:00.000Z"),
     );
+    const database = await createDatabase(factory, databaseName);
+    const seedTransaction = database.transaction(
+      ["extraction_run", "medicine_box"],
+      "readwrite",
+    );
+    seedTransaction.objectStore("extraction_run").put({
+      run_id: "run-delete",
+      prescription_id: "prescription-delete",
+      run_no: 1,
+      model_version: "test",
+      raw_output: {},
+      created_at: "2026-03-16T00:00:00.000Z",
+    });
+    seedTransaction.objectStore("medicine_box").put({
+      box_id: "box-delete",
+      prescription_id: "prescription-delete",
+      item_id: item.item_id,
+      box_image: new ArrayBuffer(0),
+      expiry_date: "2027-01-01",
+      scanned_at: "2026-03-16T00:00:00.000Z",
+      match_status: "match",
+    });
+    await new Promise<void>((resolve, reject) => {
+      seedTransaction.oncomplete = () => resolve();
+      seedTransaction.onerror = () => reject(seedTransaction.error);
+      seedTransaction.onabort = () => reject(seedTransaction.error);
+    });
+    database.close();
 
     await repository.deleteConfirmedPrescription("prescription-delete");
 
     expect(await repository.getPrescription("prescription-delete")).toBeNull();
     expect(await alarmRepository.listWithItems()).toEqual([]);
-    expect(await repository.getAlarmLogs(alarm.alarm_id)).toMatchObject([
-      { alarm_id: alarm.alarm_id, user_action: "taken" },
-    ]);
+    expect(await repository.getAlarmLogs(alarm.alarm_id)).toEqual([]);
+    const remainingDatabase = await createDatabase(factory, databaseName);
+    const remaining = await new Promise<Record<string, unknown[][]>>(
+      (resolve, reject) => {
+        const transaction = remainingDatabase.transaction(
+          [
+            "prescription_item",
+            "safety_warning",
+            "extraction_run",
+            "medicine_box",
+            "alarm",
+            "alarm_log",
+          ],
+          "readonly",
+        );
+        const records: Record<string, unknown[][]> = {};
+        const names = [
+          "prescription_item",
+          "safety_warning",
+          "extraction_run",
+          "medicine_box",
+          "alarm",
+          "alarm_log",
+        ] as const;
+        let completed = 0;
+        for (const name of names) {
+          const request = transaction.objectStore(name).getAll();
+          request.onsuccess = () => {
+            records[name] = request.result;
+            completed += 1;
+            if (completed === names.length) resolve(records);
+          };
+          request.onerror = () => reject(request.error);
+        }
+        transaction.onerror = () => reject(transaction.error);
+      },
+    );
+    remainingDatabase.close();
+    expect(
+      Object.values(remaining).every((records) => records.length === 0),
+    ).toBe(true);
     await expect(
       repository.deleteConfirmedPrescription("prescription-delete"),
     ).rejects.toThrow(/confirmed prescription/);

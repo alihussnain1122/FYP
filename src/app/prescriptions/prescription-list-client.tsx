@@ -14,6 +14,7 @@ import {
 import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import { useI18n } from "@/lib/i18n/provider";
+import { formatNumerals } from "@/lib/locale/digits";
 
 function formatCapturedAt(value: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", {
@@ -22,7 +23,7 @@ function formatCapturedAt(value: string, locale: string): string {
 }
 
 export function PrescriptionListClient() {
-  const { locale, messages } = useI18n();
+  const { locale, messages, profile } = useI18n();
   const repository = useMemo(() => new HealthRepository(), []);
   const [prescriptions, setPrescriptions] = useState<PrescriptionAggregate[]>(
     [],
@@ -138,7 +139,11 @@ export function PrescriptionListClient() {
           <div className="prescription-list__section-heading">
             <h2>{messages.prescriptionSavedSection}</h2>
             <span>
-              {prescriptions.length} {messages.prescriptionRecordsCount}
+              {formatNumerals(
+                prescriptions.length,
+                profile?.numeral_style ?? "western",
+              )}{" "}
+              {messages.prescriptionRecordsCount}
             </span>
           </div>
           {filteredPrescriptions.length === 0 ? (
@@ -153,7 +158,10 @@ export function PrescriptionListClient() {
                   <div className="prescription-list__card-heading">
                     <h3>
                       {messages.prescriptionNumber}{" "}
-                      {String(index + 1).padStart(3, "0")}
+                      {formatNumerals(
+                        String(index + 1).padStart(3, "0"),
+                        profile?.numeral_style ?? "western",
+                      )}
                     </h3>
                     <span className="prescription-list__status">
                       {messages.prescriptionStatusSaved}
