@@ -87,6 +87,28 @@ export interface AlarmLogRecord {
   user_action: "taken" | "snoozed" | "missed";
 }
 
+export interface MedicineBoxRecord {
+  box_id: string;
+  prescription_id: string;
+  item_id: string | null;
+  brand_name: string | null;
+  strength: string | null;
+  expiry_date: string | null;
+  match_status:
+    "match" | "strength_mismatch" | "not_in_prescription" | "unreadable";
+  expiry_status: "valid" | "expiring_soon" | "expired" | "unreadable";
+  image_blob: ArrayBuffer;
+  checked_at: string;
+}
+
+export interface ChatMessageRecord {
+  message_id: string;
+  role: "user" | "assistant";
+  text: string;
+  used_item_ids: string[];
+  created_at: string;
+}
+
 export function toPrescriptionItem(
   prescriptionId: string,
   medicine: VotedMedicine,

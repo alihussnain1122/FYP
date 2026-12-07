@@ -5,6 +5,7 @@ import type {
   PrescriptionRecord,
 } from "@/lib/storage/health-records";
 import { createDatabase, DATABASE_NAME } from "@/lib/storage/database";
+import { ProfileRepository } from "@/lib/storage/repositories";
 import { advanceDueAlarm, recordAlarmAction } from "./alarm-state";
 import {
   findNextDailyOccurrence,
@@ -107,6 +108,72 @@ export class AlarmRepository {
       if (!alarm) return null;
       const item = items.find((record) => record.item_id === alarm.item_id);
       return item ? { alarm, item } : null;
+    } finally {
+      database.close();
+    }
+  }
+
+  async attachVerifiedBox(alarmId: string, boxId: string): Promise<void> {
+    const database = await createDatabase(
+      this.databaseFactory(),
+      this.databaseName,
+    );
+    try {
+      const transaction = database.transaction(
+        ["alarm", "medicine_box"],
+        "readwrite",
+      );
+      const completed = complete(transaction);
+      let invalidLink = false;
+      const alarmStore = transaction.objectStore("alarm");
+      const boxStore = transaction.objectStore("medicine_box");
+      const alarmRequest = alarmStore.get(alarmId) as IDBRequest<
+        AlarmRecord | undefined
+      >;
+      const boxRequest = boxStore.get(boxId) as IDBRequest<
+        | {
+            box_id: string;
+            prescription_id: string;
+            item_id: string | null;
+            image_blob: ArrayBuffer;
+          }
+        | undefined
+      >;
+      let loaded = 0;
+      const linkWhenReady = () => {
+        loaded += 1;
+        if (loaded !== 2) return;
+        const alarm = alarmRequest.result;
+        const box = boxRequest.result;
+        if (
+          !alarm ||
+          !box ||
+          box.item_id !== alarm.item_id ||
+          box.prescription_id !== alarm.prescription_id
+        ) {
+          invalidLink = true;
+          transaction.abort();
+          return;
+        }
+        alarmStore.put({
+          ...alarm,
+          box_id: box.box_id,
+          box_image_blob: box.image_blob,
+        } satisfies AlarmRecord);
+      };
+      alarmRequest.onsuccess = linkWhenReady;
+      boxRequest.onsuccess = linkWhenReady;
+      alarmRequest.onerror = () => transaction.abort();
+      boxRequest.onerror = () => transaction.abort();
+      try {
+        await completed;
+      } catch (error) {
+        if (invalidLink)
+          throw new Error(
+            "The medicine-box history does not match this alarm.",
+          );
+        throw error;
+      }
     } finally {
       database.close();
     }
@@ -324,6 +391,10 @@ export class AlarmRepository {
     ring: AlarmWithItem[];
     logs: AlarmLogRecord[];
   }> {
+    const responseTimeoutMs = await new ProfileRepository(
+      this.databaseFactory(),
+      this.databaseName,
+    ).getAlarmRepeatTimeoutMs();
     const database = await createDatabase(
       this.databaseFactory(),
       this.databaseName,
@@ -345,7 +416,7 @@ export class AlarmRepository {
           if (readyRows !== 2) return;
           for (const alarm of alarmRows) {
             if (!alarm.is_active || !alarm.next_fire_at) continue;
-            const transition = advanceDueAlarm(alarm, now);
+            const transition = advanceDueAlarm(alarm, now, responseTimeoutMs);
             if (
               transition.alarm.next_fire_at !== alarm.next_fire_at ||
               transition.alarm.repeat_count !== alarm.repeat_count ||

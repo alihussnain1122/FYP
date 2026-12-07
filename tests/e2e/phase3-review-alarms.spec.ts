@@ -67,7 +67,7 @@ async function seedDraft(page: Page) {
   await page.evaluate(
     async ({ prescriptionRecord, itemRecord, warningRecord }) => {
       const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-        const request = indexedDB.open("rehbar-e-sehat", 4);
+        const request = indexedDB.open("rehbar-e-sehat");
         request.onsuccess = () => resolveOpen(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -96,7 +96,7 @@ async function seedDraft(page: Page) {
 async function readAlarm(page: Page): Promise<AlarmRecord> {
   return page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-      const request = indexedDB.open("rehbar-e-sehat", 4);
+      const request = indexedDB.open("rehbar-e-sehat");
       request.onsuccess = () => resolveOpen(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -121,7 +121,7 @@ async function readAlarm(page: Page): Promise<AlarmRecord> {
 async function makeAlarmDue(page: Page, alarmId: string): Promise<void> {
   await page.evaluate(async (id) => {
     const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-      const request = indexedDB.open("rehbar-e-sehat", 4);
+      const request = indexedDB.open("rehbar-e-sehat");
       request.onsuccess = () => resolveOpen(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -215,6 +215,9 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
   await page.goto("/prescriptions");
   await expect(page.locator("html")).toHaveAttribute("lang", "ur");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByText("محفوظ نسخے لوڈ ہو رہے ہیں")).toBeHidden({
+    timeout: 15_000,
+  });
   await expect(
     page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
   ).toBeVisible();
@@ -228,6 +231,27 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
       "حفاظتی جانچ نہیں ہو سکی کیونکہ تصدیق شدہ طبی معلومات دستیاب نہیں ہیں",
     ),
   ).toBeVisible();
+
+  if (testInfo.project.name === "chromium-desktop") {
+    const screenshots = [
+      { width: 360, height: 640, name: "review-360x640.png" },
+      { width: 390, height: 844, name: "review-390x844.png" },
+      { width: 430, height: 932, name: "review-430x932.png" },
+    ];
+    for (const screenshot of screenshots) {
+      await page.setViewportSize({
+        width: screenshot.width,
+        height: screenshot.height,
+      });
+      await expect(
+        page.getByRole("heading", { name: "نسخے کی تفصیلات" }),
+      ).toBeInViewport();
+      await page.screenshot({
+        fullPage: false,
+        path: resolve("docs", "design", "phase3", screenshot.name),
+      });
+    }
+  }
 
   if (testInfo.project.name.startsWith("chromium")) {
     const reviewAxe = await new AxeBuilder({ page }).analyze();
@@ -265,7 +289,7 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
 
   const savedPrescription = await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-      const request = indexedDB.open("rehbar-e-sehat", 4);
+      const request = indexedDB.open("rehbar-e-sehat");
       request.onsuccess = () => resolveOpen(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -318,7 +342,7 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
       ).toBeInViewport();
       await page.screenshot({
         fullPage: false,
-        path: resolve("docs", "design", screenshot.name),
+        path: resolve("docs", "design", "phase3", screenshot.name),
       });
     }
   }
@@ -327,7 +351,7 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
   await expect(page).toHaveURL(/\/alarms$/, { timeout: 15_000 });
   const loggedActions = await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-      const request = indexedDB.open("rehbar-e-sehat", 4);
+      const request = indexedDB.open("rehbar-e-sehat");
       request.onsuccess = () => resolveOpen(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -385,6 +409,9 @@ test("TEST-FR-04-VOICE: voice field edits stale the safety result", async ({
   test.setTimeout(60_000);
   await installSpeechStubs(page);
   await page.goto("/prescriptions");
+  await expect(page.getByText("محفوظ نسخے لوڈ ہو رہے ہیں")).toBeHidden({
+    timeout: 15_000,
+  });
   await expect(
     page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
   ).toBeVisible();

@@ -403,7 +403,15 @@ export class HealthRepository {
     );
     try {
       const transaction = database.transaction(
-        ["prescription", "prescription_item", "safety_warning", "alarm"],
+        [
+          "prescription",
+          "prescription_item",
+          "safety_warning",
+          "extraction_run",
+          "medicine_box",
+          "alarm",
+          "alarm_log",
+        ],
         "readwrite",
       );
       const completed = transactionComplete(transaction);
@@ -421,36 +429,77 @@ export class HealthRepository {
 
         const items = transaction.objectStore("prescription_item");
         const warnings = transaction.objectStore("safety_warning");
+        const extractionRuns = transaction.objectStore("extraction_run");
+        const medicineBoxes = transaction.objectStore("medicine_box");
         const alarms = transaction.objectStore("alarm");
+        const alarmLogs = transaction.objectStore("alarm_log");
         const itemRequest = items.getAll();
         const warningRequest = warnings.getAll();
+        const extractionRunRequest = extractionRuns.getAll();
+        const medicineBoxRequest = medicineBoxes.getAll();
         const alarmRequest = alarms.getAll();
+        const alarmLogRequest = alarmLogs.getAll();
+        const requests = [
+          itemRequest,
+          warningRequest,
+          extractionRunRequest,
+          medicineBoxRequest,
+          alarmRequest,
+          alarmLogRequest,
+        ];
+        let loaded = 0;
+        const deleteRelatedRecords = () => {
+          loaded += 1;
+          if (loaded !== requests.length) return;
 
-        itemRequest.onsuccess = () => {
-          for (const item of recordsForPrescription(
-            itemRequest.result as PrescriptionItemRecord[],
-            prescriptionId,
-          )) {
-            items.delete(item.item_id);
-          }
-        };
-        warningRequest.onsuccess = () => {
+          const itemRecords = itemRequest.result as PrescriptionItemRecord[];
+          const itemIds = new Set(
+            recordsForPrescription(itemRecords, prescriptionId).map(
+              (item) => item.item_id,
+            ),
+          );
+          const alarmIds = new Set(
+            (alarmRequest.result as AlarmRecord[])
+              .filter((alarm) => alarm.prescription_id === prescriptionId)
+              .map((alarm) => alarm.alarm_id),
+          );
+          for (const itemId of itemIds) items.delete(itemId);
           for (const warning of recordsForPrescription(
             warningRequest.result as SafetyWarningRecord[],
             prescriptionId,
           )) {
             warnings.delete(warning.warning_id);
           }
-        };
-        alarmRequest.onsuccess = () => {
-          const alarmIds = new Set(
-            (alarmRequest.result as AlarmRecord[])
-              .filter((alarm) => alarm.prescription_id === prescriptionId)
-              .map((alarm) => alarm.alarm_id),
-          );
+          for (const run of extractionRunRequest.result as Array<{
+            run_id: string;
+            prescription_id: string;
+          }>) {
+            if (run.prescription_id === prescriptionId) {
+              extractionRuns.delete(run.run_id);
+            }
+          }
+          for (const box of medicineBoxRequest.result as Array<{
+            box_id: string;
+            item_id?: string | null;
+            prescription_id?: string;
+          }>) {
+            if (
+              box.prescription_id === prescriptionId ||
+              (box.item_id != null && itemIds.has(box.item_id))
+            ) {
+              medicineBoxes.delete(box.box_id);
+            }
+          }
           for (const alarmId of alarmIds) alarms.delete(alarmId);
+          for (const log of alarmLogRequest.result as AlarmLogRecord[]) {
+            if (alarmIds.has(log.alarm_id)) alarmLogs.delete(log.log_id);
+          }
+          prescriptions.delete(prescriptionId);
         };
-        prescriptions.delete(prescriptionId);
+        for (const request of requests) {
+          request.onsuccess = deleteRelatedRecords;
+          request.onerror = () => transaction.abort();
+        }
       };
 
       try {

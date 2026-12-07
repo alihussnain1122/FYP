@@ -1,7 +1,7 @@
 import type { AlarmLogRecord, AlarmRecord } from "@/lib/storage/health-records";
 import { findNextDailyOccurrence } from "./alarm-time";
 
-export const RESPONSE_TIMEOUT_MS = 60_000;
+export const RESPONSE_TIMEOUT_MS = 5 * 60_000;
 export const SNOOZE_DURATION_MS = 10 * 60_000;
 export const MAX_UNANSWERED_REPEATS = 3;
 

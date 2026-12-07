@@ -13,6 +13,8 @@ export interface GroundedAnswer {
   grounded: boolean;
   red_flag: boolean;
   fallback: boolean;
+  used_item_ids: string[];
+  mentioned_medicine_names: string[];
 }
 
 export interface VisionProvider {
