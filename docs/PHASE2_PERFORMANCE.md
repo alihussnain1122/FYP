@@ -30,6 +30,14 @@ The current two largest framework chunks total 119,428 bytes. Current total init
 
 The analyzer attributes about 1.6 KiB gzip to shared UI components, 1.5 KiB to Urdu strings, 0.8 KiB to the PWA provider, and 0.7 KiB to the app shell. The English dictionary (about 1.0 KiB), IndexedDB repository modules (about 1.1 KiB), profile install flow, and gallery are split out of the initial route. Webpack analyzer output puts the PDF.js worker and core in separate assets (377,397 and 144,633 gzip bytes); the scan route's own chunk is 5,363 bytes gzip. The Turbopack size checker confirms PDF.js is absent from all first-route scripts.
 
+## Phase 4.1 bundle measurement follow-up
+
+The reported 168.8 KiB value came from a manifest measurement that included 38.6 KiB of conditional legacy-polyfill files. The earlier 146.6 KiB measurement used a different emitted asset set, so the apparent increase was not a like-for-like comparison. Next conditionally loads legacy polyfills only for browsers that need them; the standard production gate now excludes `polyfillFiles` and measures the modern root-route JavaScript.
+
+Source inspection found unnecessary initial-route import edges: the Home route statically imported its alarm/storage repository, locale defaults synchronously referenced the English dictionary, and Profile statically imported the Voice check, Alarm check, and installation cards. Home now loads its repository after mount; locale-specific initial messages are server-selected and English is dynamically loaded; Profile cards are dynamically imported. The current standard production build measures 133,302 bytes (130.2 KiB) gzip, 16,854 bytes (16.4 KiB) below the earlier 150,156-byte (146.6 KiB) result and 40,778 bytes below the approved 170 KiB budget. The main contributors are React/Next runtime and router chunks (72,017 and 47,411 bytes gzip); the remaining route chunks are 7,681, 4,165, and 2,028 bytes. PDF.js is rejected if found in any measured initial asset.
+
+The opt-in Webpack analyzer remains useful for module attribution, but its transfer total must not be reported as the standard Turbopack production budget measurement. The current report does not include a deployed Lighthouse five-run median; the preview URL is still required.
+
 ## Lighthouse evidence
 
 Phase 1 recorded mobile Performance scores between 70 and 76. Its post-font-subsetting repeat runs reported LCP 0.8 s, JavaScript transfer 151,896 bytes, and font transfer 34,920 bytes. Urdu and Latin font source files remain glyph-subsetted (11,908 and 22,448 bytes), use `font-display: swap`, and preload only the critical Urdu font.

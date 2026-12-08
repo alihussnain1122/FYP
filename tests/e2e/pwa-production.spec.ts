@@ -1,9 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-test("production build registers the root service worker and loads offline", async ({
+test("TEST-PWA-INITIAL-SSR: production service worker registers and loads offline", async ({
   page,
 }) => {
   test.skip(process.env.PLAYWRIGHT_PRODUCTION_PWA !== "1");
+  const initialResponse = await page.request.get("/");
+  expect(initialResponse.ok()).toBe(true);
+  const initialMarkup = (await initialResponse.text()).replace(
+    /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+    "",
+  );
+  expect(initialMarkup).not.toContain("آف لائن سہولت شروع نہیں ہو سکی");
+  expect(initialMarkup).not.toContain("Offline support could not be started.");
+
   await page.goto("/");
 
   const scriptResponse = await page.request.get("/sw.js");

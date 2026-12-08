@@ -9,12 +9,15 @@ if (!existsSync(buildManifestPath)) {
   throw new Error("Run npm run build before checking the first-route size.");
 }
 const buildManifest = JSON.parse(readFileSync(buildManifestPath, "utf8"));
+const legacyPolyfills = new Set(buildManifest.polyfillFiles ?? []);
 const assets = new Set([
   ...(buildManifest.rootMainFiles ?? []),
-  ...(buildManifest.polyfillFiles ?? []),
   ...(buildManifest.pagesChunkGroupBootstrapParams?.["/page"]?.otherChunks ??
     []),
 ]);
+for (const legacyPolyfill of legacyPolyfills) {
+  assets.delete(legacyPolyfill);
+}
 
 if (assets.size === 0) {
   throw new Error("No initial JavaScript assets found in the build manifest.");

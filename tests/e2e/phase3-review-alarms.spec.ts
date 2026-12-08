@@ -93,6 +93,98 @@ async function seedDraft(page: Page) {
   );
 }
 
+async function seedConfirmedAlarm(
+  page: Page,
+  nextFireAt: string,
+): Promise<void> {
+  const prescription: PrescriptionRecord = {
+    prescription_id: "phase41-resume-prescription",
+    user_id: "local-user",
+    captured_at: "2026-03-16T02:00:00.000Z",
+    confirmed_at: "2026-03-16T02:05:00.000Z",
+    doctor_name: null,
+    image_blob: null,
+    status: "confirmed",
+    has_low_conf_fields: false,
+    safety_status: "not_checked",
+    safety_notice_acknowledged: true,
+    safety_notice_spoken: true,
+    demonstration: true,
+  };
+  const item: PrescriptionItemRecord = {
+    item_id: "phase41-resume-item",
+    prescription_id: prescription.prescription_id,
+    medicine_id: null,
+    medicine_name: "TestDrugA",
+    salt: "TEST_ONLY_SALT",
+    strength: "TEST_ONLY_STRENGTH",
+    quantity: "TEST_ONLY_DOSE",
+    frequency: "OD",
+    food_timing: null,
+    duration_days: 5,
+    confidence: "high",
+    field_confidence: {
+      brand_name: "high",
+      salt: "high",
+      strength: "high",
+      quantity: "high",
+      frequency: "high",
+      food_timing: "high",
+      duration_days: "high",
+    },
+    verified_fields: [],
+    user_verified: true,
+    box_image_blob: null,
+  };
+  const alarm: AlarmRecord = {
+    alarm_id: "phase41-resume-alarm",
+    prescription_id: prescription.prescription_id,
+    item_id: item.item_id,
+    box_id: null,
+    alarm_time: "08:00",
+    dose_slot: "morning",
+    repeat_days: "daily",
+    voice_text_ur: "مصنوعی آزمائشی یاد دہانی",
+    is_confirmed: true,
+    is_active: true,
+    start_date: "2026-03-16",
+    end_date: "2026-03-20",
+    timezone: "Asia/Karachi",
+    next_fire_at: nextFireAt,
+    next_fire_reason: "dose",
+    repeat_count: 0,
+    last_triggered_at: null,
+    box_image_blob: null,
+  };
+  await page.evaluate(
+    async ({ prescriptionRecord, itemRecord, alarmRecord }) => {
+      const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
+        const request = indexedDB.open("rehbar-e-sehat");
+        request.onsuccess = () => resolveOpen(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolveTransaction, reject) => {
+        const transaction = database.transaction(
+          ["prescription", "prescription_item", "alarm"],
+          "readwrite",
+        );
+        transaction.objectStore("prescription").put(prescriptionRecord);
+        transaction.objectStore("prescription_item").put(itemRecord);
+        transaction.objectStore("alarm").put(alarmRecord);
+        transaction.oncomplete = () => resolveTransaction();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+      database.close();
+    },
+    {
+      prescriptionRecord: prescription,
+      itemRecord: item,
+      alarmRecord: alarm,
+    },
+  );
+}
+
 async function readAlarm(page: Page): Promise<AlarmRecord> {
   return page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
@@ -176,6 +268,60 @@ async function installSpeechStubs(page: Page): Promise<void> {
     });
   });
 }
+
+test("TEST-FR-08-PROD-HIDDEN: confirmed alarm fires with hidden visibility", async ({
+  page,
+}) => {
+  test.skip(process.env.PLAYWRIGHT_PRODUCTION_PWA !== "1");
+  await page.clock.install({
+    time: new Date("2026-03-16T02:59:00.000Z"),
+  });
+  await installSpeechStubs(page);
+  await page.goto("/");
+  await expect(page.getByRole("main")).toBeVisible();
+  await seedConfirmedAlarm(page, "2026-03-16T03:00:00.000Z");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.clock.runFor(60_000);
+  await expect(
+    page.getByRole("dialog", { name: "دوائی کا وقت" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: "TestDrugA" }),
+  ).toBeVisible();
+});
+
+test("TEST-FR-08-PROD-RESUME: overdue alarm fires when the app resumes", async ({
+  page,
+  context,
+}) => {
+  test.skip(process.env.PLAYWRIGHT_PRODUCTION_PWA !== "1");
+  await page.clock.install({
+    time: new Date("2026-03-16T02:59:00.000Z"),
+  });
+  await page.goto("/");
+  await expect(page.getByRole("main")).toBeVisible();
+  await seedConfirmedAlarm(page, "2026-03-16T03:00:00.000Z");
+  await page.close();
+
+  const resumedPage = await context.newPage();
+  await resumedPage.clock.install({
+    time: new Date("2026-03-16T03:01:00.000Z"),
+  });
+  await installSpeechStubs(resumedPage);
+  await resumedPage.goto("/");
+  await expect(
+    resumedPage.getByRole("dialog", { name: "دوائی کا وقت" }),
+  ).toBeVisible();
+  await expect(
+    resumedPage.getByRole("dialog").getByRole("heading", { name: "TestDrugA" }),
+  ).toBeVisible();
+});
 
 test("TEST-FR-04/06/07/08/12, TEST-FR-08-PROD-SCHEDULER: create and respond to alarms", async ({
   page,

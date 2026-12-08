@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { PictogramSprite } from "@/components/pictograms/sprite";
 import { PwaProvider } from "@/components/pwa/provider";
 import { I18nProvider } from "@/lib/i18n/provider";
+import type { Messages } from "@/lib/i18n/catalog";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -38,6 +39,10 @@ export default async function RootLayout({
 }>) {
   const localeCookie = (await cookies()).get("rehbar-locale")?.value;
   const initialLocale = localeCookie === "en" ? "en" : "ur";
+  const initialMessages: Messages =
+    initialLocale === "en"
+      ? (await import("@/lib/i18n/en.json")).default
+      : (await import("@/lib/i18n/ur.json")).default;
 
   ReactDOM.preload("/fonts/noto-naskh-arabic.woff2", {
     as: "font",
@@ -49,7 +54,10 @@ export default async function RootLayout({
     <html lang={initialLocale} dir={initialLocale === "ur" ? "rtl" : "ltr"}>
       <body>
         <PictogramSprite />
-        <I18nProvider initialLocale={initialLocale}>
+        <I18nProvider
+          initialLocale={initialLocale}
+          initialMessages={initialMessages}
+        >
           <PwaProvider>
             <AppShell>{children}</AppShell>
           </PwaProvider>

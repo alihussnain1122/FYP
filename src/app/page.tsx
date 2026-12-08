@@ -1,24 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, PageHeader, StatusBanner, Tile } from "@/components/ui";
 import { useI18n } from "@/lib/i18n/provider";
-import {
-  AlarmRepository,
-  type AlarmWithItem,
-} from "@/lib/alarms/alarm-repository";
-import { karachiDate } from "@/lib/alarms/alarm-time";
+import type { AlarmWithItem } from "@/lib/alarms/alarm-repository";
 
 export default function Home() {
   const { messages } = useI18n();
-  const repository = useMemo(() => new AlarmRepository(), []);
   const [nextAlarm, setNextAlarm] = useState<AlarmWithItem | null>(null);
 
   useEffect(() => {
     let active = true;
-    repository
-      .listWithItems()
-      .then((alarms) => {
+    void import("@/lib/alarms/alarm-repository")
+      .then(async ({ AlarmRepository }) => {
+        const [alarms, { karachiDate }] = await Promise.all([
+          new AlarmRepository().listWithItems(),
+          import("@/lib/alarms/alarm-time"),
+        ]);
         const now = Date.now();
         const date = karachiDate(now);
         const upcoming = alarms
@@ -43,7 +41,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, [repository]);
+  }, []);
 
   return (
     <section className="home-page" aria-labelledby="home-title">
