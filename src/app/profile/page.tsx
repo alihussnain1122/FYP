@@ -2,6 +2,14 @@
 
 import { useState } from "react";
 import { InstallCard } from "@/components/pwa/install-card";
+import { AlarmRepository } from "@/lib/alarms/alarm-repository";
+import {
+  getDoseTime,
+  parseFrequency,
+  type DailyTimePreferences,
+  type DoseSlot,
+} from "@/lib/alarms/frequency";
+import { HealthRepository } from "@/lib/storage/health-repository";
 import {
   Button,
   Card,
@@ -12,8 +20,27 @@ import {
   TimePicker,
 } from "@/components/ui";
 import { useI18n } from "@/lib/i18n/provider";
-import type { UserProfileSettings } from "@/lib/storage/repositories";
+import type {
+  ConfirmedAlarmTimeChange,
+  UserProfileSettings,
+} from "@/lib/storage/repositories";
+import { ProfileRepository } from "@/lib/storage/repositories";
 import { formatNumerals } from "@/lib/locale/digits";
+import { VoiceCheckCard } from "@/components/profile/voice-check-card";
+import { AlarmCheckCard } from "@/components/alarms/alarm-check-card";
+
+interface AnchorAlarmChange extends ConfirmedAlarmTimeChange {
+  medicine_name: string;
+  old_time: string;
+}
+
+const anchorTimeKeys = [
+  "wake_time",
+  "breakfast_time",
+  "lunch_time",
+  "dinner_time",
+  "sleep_time",
+] as const;
 
 export default function ProfilePage() {
   const { locale, messages, changeLocale, profile, saveProfileSettings } =
@@ -27,15 +54,141 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pendingAnchorSave, setPendingAnchorSave] = useState<{
+    settings: UserProfileSettings;
+    changes: AnchorAlarmChange[];
+  } | null>(null);
+
+  function preferencesFor(values: UserProfileSettings): DailyTimePreferences {
+    return {
+      wake_time: values.wake_time ?? "",
+      breakfast_time: values.breakfast_time ?? "",
+      lunch_time: values.lunch_time ?? "",
+      dinner_time: values.dinner_time ?? "",
+      sleep_time: values.sleep_time ?? "",
+    };
+  }
+
+  async function findAnchorChanges(
+    values: UserProfileSettings,
+  ): Promise<AnchorAlarmChange[]> {
+    const [alarms, confirmedSchedules] = await Promise.all([
+      new AlarmRepository().listWithItems(),
+      new HealthRepository().listConfirmed(),
+    ]);
+    const confirmedIds = new Set(
+      confirmedSchedules.map(
+        ({ prescription }) => prescription.prescription_id,
+      ),
+    );
+    const preferences = preferencesFor(values);
+    const previousPreferences = preferencesFor(profile ?? {});
+    const changes: AnchorAlarmChange[] = [];
+
+    for (const { prescription, items } of confirmedSchedules) {
+      const activeForSchedule = alarms.filter(
+        ({ alarm }) =>
+          alarm.is_active &&
+          alarm.prescription_id === prescription.prescription_id,
+      );
+      for (const item of items) {
+        const itemAlarms = activeForSchedule
+          .filter(({ alarm }) => alarm.item_id === item.item_id)
+          .sort((a, b) => a.alarm.alarm_time.localeCompare(b.alarm.alarm_time));
+        if (itemAlarms.length === 0) continue;
+        const slots = parseFrequency(item.frequency);
+        if (!slots) continue;
+        const unmatchedSlots = [...slots];
+        for (const row of itemAlarms) {
+          let doseSlot: DoseSlot | null = row.alarm.dose_slot ?? null;
+          if (!doseSlot) {
+            const matchingIndex = unmatchedSlots.findIndex(
+              (slot) =>
+                getDoseTime(slot, item.food_timing, previousPreferences) ===
+                row.alarm.alarm_time,
+            );
+            doseSlot =
+              matchingIndex >= 0
+                ? (unmatchedSlots.splice(matchingIndex, 1)[0] ?? null)
+                : (unmatchedSlots.shift() ?? null);
+          }
+          if (!doseSlot || !confirmedIds.has(row.alarm.prescription_id)) {
+            continue;
+          }
+          const alarmTime = getDoseTime(
+            doseSlot,
+            item.food_timing,
+            preferences,
+          );
+          if (!alarmTime || !/^([01]\d|2[0-3]):[0-5]\d$/.test(alarmTime)) {
+            continue;
+          }
+          if (alarmTime !== row.alarm.alarm_time) {
+            changes.push({
+              alarm_id: row.alarm.alarm_id,
+              expected_alarm_time: row.alarm.alarm_time,
+              alarm_time: alarmTime,
+              old_time: row.alarm.alarm_time,
+              medicine_name: item.medicine_name ?? messages.defaultMedicine,
+            });
+          }
+        }
+      }
+    }
+    return changes;
+  }
+
+  async function persistSettings(
+    values: UserProfileSettings,
+    changes: AnchorAlarmChange[] = [],
+  ) {
+    const profileRepository = new ProfileRepository(window.indexedDB);
+    await profileRepository.saveSettingsAndRecomputeConfirmedAlarms(
+      values,
+      changes.map(({ alarm_id, old_time, alarm_time }) => ({
+        alarm_id,
+        expected_alarm_time: old_time,
+        alarm_time,
+      })),
+      Date.now(),
+    );
+    setPendingAnchorSave(null);
+    setSaved(true);
+  }
 
   async function saveSettings() {
     setError(null);
     setSaved(false);
     try {
+      if (!profile) throw new Error("Profile is not ready.");
+      const anchorsChanged = anchorTimeKeys.some(
+        (key) => profile[key] !== currentSettings[key],
+      );
+      if (anchorsChanged) {
+        const changes = await findAnchorChanges(currentSettings);
+        if (changes.length > 0) {
+          setPendingAnchorSave({ settings: currentSettings, changes });
+          return;
+        }
+      }
       await saveProfileSettings(currentSettings);
       setSaved(true);
     } catch {
-      setError(messages.profileSaveError);
+      setError(messages.profileTimeRecalcError);
+    }
+  }
+
+  async function confirmAnchorChanges() {
+    if (!pendingAnchorSave) return;
+    setError(null);
+    try {
+      await persistSettings(
+        pendingAnchorSave.settings,
+        pendingAnchorSave.changes,
+      );
+      setPendingAnchorSave(null);
+    } catch {
+      setError(messages.profileTimeRecalcError);
     }
   }
 
@@ -136,8 +289,11 @@ export default function ProfilePage() {
           value={currentSettings.numeral_style ?? "western"}
         />
       </Card>
+      <VoiceCheckCard />
+      <AlarmCheckCard />
       <Card className="profile-settings">
         <h2>{messages.alarmPreferencesTitle}</h2>
+        <p>{messages.profileScheduleAnchorNotice}</p>
         <TimePicker
           id="profile-wake-time"
           label={messages.alarmWakeTime}
@@ -189,7 +345,7 @@ export default function ProfilePage() {
           />
           <span>{messages.profileRepeatIntervalDetail}</span>
         </label>
-        <Button onClick={() => void saveSettings()}>
+        <Button disabled={!profile} onClick={() => void saveSettings()}>
           {messages.profileSaveSettings}
         </Button>
       </Card>
@@ -223,6 +379,24 @@ export default function ProfilePage() {
           }}
           onConfirm={() => void deleteAllData()}
           title={messages.profileDeleteAllTitle}
+        />
+      ) : null}
+      {pendingAnchorSave ? (
+        <ModalConfirmation
+          cancelLabel={messages.cancel}
+          confirmLabel={messages.confirm}
+          description={[
+            messages.profileTimeRecalcDescription,
+            ...pendingAnchorSave.changes.map((change) =>
+              messages.profileTimeRecalcEntry
+                .replace("{medicine}", change.medicine_name)
+                .replace("{oldTime}", change.old_time)
+                .replace("{newTime}", change.alarm_time),
+            ),
+          ].join("\n")}
+          onCancel={() => setPendingAnchorSave(null)}
+          onConfirm={() => void confirmAnchorChanges()}
+          title={messages.profileTimeRecalcTitle}
         />
       ) : null}
     </section>

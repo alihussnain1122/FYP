@@ -1,5 +1,6 @@
 import { normalizeMedicineName } from "@/server/voting/prediction-comparator";
 import { normalizeEasternArabicDigits } from "@/lib/locale/digits";
+import { addCalendarDays, karachiDate } from "@/lib/alarms/alarm-time";
 import type { RawBoxRead } from "@/server/providers/types";
 
 export interface SavedMedicineMatch {
@@ -30,15 +31,9 @@ function expiryStatus(
   ) {
     return "unreadable";
   }
-  const today = new Date(now);
-  const todayUtc = Date.UTC(
-    today.getUTCFullYear(),
-    today.getUTCMonth(),
-    today.getUTCDate(),
-  );
-  const expiryUtc = expiry.getTime();
-  if (expiryUtc < todayUtc) return "expired";
-  if (expiryUtc <= todayUtc + 30 * 24 * 60 * 60 * 1000) {
+  const today = karachiDate(now);
+  if (value < today) return "expired";
+  if (value <= addCalendarDays(today, 30)) {
     return "expiring_soon";
   }
   return "valid";

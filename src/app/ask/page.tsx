@@ -9,6 +9,7 @@ import {
   PageHeader,
   StatusBanner,
 } from "@/components/ui";
+import { Pictogram } from "@/components/pictograms/sprite";
 import { containsRedFlagPhrase } from "@/lib/chat/red-flag-matcher";
 import { isRecord } from "@/server/extraction/types";
 import { useI18n } from "@/lib/i18n/provider";
@@ -142,12 +143,14 @@ export default function AskPage() {
           );
           if (spoken === "unavailable") setSpeechStage("OutputError");
         } else {
-          const { createSpeechService, getBrowserSpeechEnvironment } =
-            await import("@/services/speech");
-          await createSpeechService(
-            getBrowserSpeechEnvironment(),
+          const { speakLocalizedText } =
+            await import("@/services/speech/urdu-speech");
+          await speakLocalizedText(
+            answer,
+            "en",
+            profile?.voice_speed,
             setSpeechStage,
-          ).speak(answer, "en", profile?.voice_speed);
+          );
         }
       } catch {
         setSpeechStage("OutputError");
@@ -287,6 +290,9 @@ export default function AskPage() {
       <Card className="chat-panel">
         <p>{messages.chatDisclaimer}</p>
         <div aria-live="polite" className="chat-transcript" role="log">
+          {!loading && conversation.length === 0 ? (
+            <p className="chat-empty">{messages.chatEmpty}</p>
+          ) : null}
           {conversation.map((message) => (
             <article
               className={`chat-message chat-message--${message.role}`}
@@ -325,10 +331,14 @@ export default function AskPage() {
             {messages.chatSend}
           </Button>
           <Button
+            className="chat-voice-button"
             disabled={busy || loading}
             onClick={() => void startVoiceInput()}
             variant="secondary"
           >
+            <Pictogram
+              name={listening ? "icon-microphone-active" : "icon-microphone"}
+            />
             {listening ? messages.chatStopVoice : messages.chatStartVoice}
           </Button>
           {conversation.length > 0 ? (
@@ -340,9 +350,6 @@ export default function AskPage() {
             </Button>
           ) : null}
         </div>
-        {!loading && context.length === 0 ? (
-          <p>{messages.chatFallback}</p>
-        ) : null}
       </Card>
       {speechStage === "OutputError" ? (
         <StatusBanner tone="information">

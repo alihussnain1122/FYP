@@ -1,4 +1,19 @@
 import { createDatabase, DATABASE_NAME, type StoreName } from "./database";
+import type {
+  AlarmRecord,
+  PrescriptionItemRecord,
+  PrescriptionRecord,
+} from "./health-records";
+import {
+  findNextDailyOccurrence,
+  timestampForKarachiDateTime,
+} from "@/lib/alarms/alarm-time";
+
+export interface ConfirmedAlarmTimeChange {
+  alarm_id: string;
+  expected_alarm_time: string;
+  alarm_time: string;
+}
 
 export interface UserProfile {
   user_id: "local-user";
@@ -27,6 +42,25 @@ export type UserProfileSettings = Partial<
     | "alarm_repeat_interval_minutes"
   >
 >;
+
+function isValidProfile(profile: UserProfile): boolean {
+  return (
+    Number.isFinite(profile.voice_speed) &&
+    profile.voice_speed >= 0.5 &&
+    profile.voice_speed <= 2 &&
+    Number.isInteger(profile.alarm_repeat_interval_minutes) &&
+    profile.alarm_repeat_interval_minutes >= 1 &&
+    profile.alarm_repeat_interval_minutes <= 30 &&
+    ["western", "eastern"].includes(profile.numeral_style) &&
+    [
+      profile.wake_time,
+      profile.breakfast_time,
+      profile.lunch_time,
+      profile.dinner_time,
+      profile.sleep_time,
+    ].every((time) => time === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+  );
+}
 
 export class Repository<T extends object> {
   constructor(
@@ -127,26 +161,161 @@ export class ProfileRepository extends Repository<UserProfile> {
   async saveSettings(settings: UserProfileSettings): Promise<UserProfile> {
     const current = await this.getOrCreate();
     const next = { ...current, ...settings };
-    if (
-      !Number.isFinite(next.voice_speed) ||
-      next.voice_speed < 0.5 ||
-      next.voice_speed > 2 ||
-      !Number.isInteger(next.alarm_repeat_interval_minutes) ||
-      next.alarm_repeat_interval_minutes < 1 ||
-      next.alarm_repeat_interval_minutes > 30 ||
-      !["western", "eastern"].includes(next.numeral_style) ||
-      [
-        next.wake_time,
-        next.breakfast_time,
-        next.lunch_time,
-        next.dinner_time,
-        next.sleep_time,
-      ].some((time) => time !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-    ) {
+    if (!isValidProfile(next)) {
       throw new Error("Profile settings are invalid.");
     }
     await this.put(next);
     return next;
+  }
+
+  async saveSettingsAndRecomputeConfirmedAlarms(
+    settings: UserProfileSettings,
+    changes: readonly ConfirmedAlarmTimeChange[],
+    now: number,
+  ): Promise<UserProfile> {
+    const currentProfile = await this.getOrCreate();
+    const nextProfile = { ...currentProfile, ...settings };
+    if (!isValidProfile(nextProfile)) {
+      throw new Error("Profile settings are invalid.");
+    }
+    if (changes.length === 0) {
+      await this.put(nextProfile);
+      return nextProfile;
+    }
+    if (
+      !Number.isFinite(now) ||
+      new Set(changes.map(({ alarm_id }) => alarm_id)).size !==
+        changes.length ||
+      changes.some(
+        ({ alarm_time, expected_alarm_time }) =>
+          timestampForKarachiDateTime("2026-01-01", alarm_time) === null ||
+          timestampForKarachiDateTime("2026-01-01", expected_alarm_time) ===
+            null,
+      )
+    ) {
+      throw new Error("Alarm recalculation input is invalid.");
+    }
+
+    const database = await createDatabase(this.factory, this.databaseName);
+    try {
+      const transaction = database.transaction(
+        ["user_profile", "alarm", "prescription", "prescription_item"],
+        "readwrite",
+      );
+      const completed = new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () =>
+          reject(transaction.error ?? new Error("Alarm update failed."));
+        transaction.onabort = () =>
+          reject(transaction.error ?? new Error("Alarm update was aborted."));
+      });
+      const profileStore = transaction.objectStore("user_profile");
+      const alarmStore = transaction.objectStore("alarm");
+      const profileRequest = profileStore.get("local-user") as IDBRequest<
+        UserProfile | undefined
+      >;
+      const alarmsRequest = alarmStore.getAll() as IDBRequest<AlarmRecord[]>;
+      const prescriptionsRequest = transaction
+        .objectStore("prescription")
+        .getAll() as IDBRequest<PrescriptionRecord[]>;
+      const itemsRequest = transaction
+        .objectStore("prescription_item")
+        .getAll() as IDBRequest<PrescriptionItemRecord[]>;
+      let loaded = 0;
+      let invalidSchedule = false;
+      let profile: UserProfile | undefined;
+      let alarms: AlarmRecord[] = [];
+      let prescriptions: PrescriptionRecord[] = [];
+      let items: PrescriptionItemRecord[] = [];
+      const applyWhenReady = () => {
+        loaded += 1;
+        if (loaded !== 4) return;
+        profile = profileRequest.result;
+        alarms = alarmsRequest.result;
+        prescriptions = prescriptionsRequest.result;
+        items = itemsRequest.result;
+        if (!profile) {
+          invalidSchedule = true;
+          transaction.abort();
+          return;
+        }
+        const updatedProfile = { ...profile, ...settings };
+        if (!isValidProfile(updatedProfile)) {
+          invalidSchedule = true;
+          transaction.abort();
+          return;
+        }
+        for (const change of changes) {
+          const alarm = alarms.find(
+            (record) => record.alarm_id === change.alarm_id,
+          );
+          const prescription = alarm
+            ? prescriptions.find(
+                (record) => record.prescription_id === alarm.prescription_id,
+              )
+            : undefined;
+          const item = alarm
+            ? items.find((record) => record.item_id === alarm.item_id)
+            : undefined;
+          if (
+            !alarm ||
+            !alarm.is_active ||
+            alarm.alarm_time !== change.expected_alarm_time ||
+            !prescription ||
+            prescription.status !== "confirmed" ||
+            !item ||
+            !item.user_verified ||
+            item.prescription_id !== prescription.prescription_id
+          ) {
+            invalidSchedule = true;
+            transaction.abort();
+            return;
+          }
+          const next = findNextDailyOccurrence(
+            change.alarm_time,
+            alarm.start_date,
+            alarm.end_date,
+            now,
+          );
+          alarmStore.put({
+            ...alarm,
+            alarm_time: change.alarm_time,
+            is_active: next !== null,
+            next_fire_at: next === null ? null : new Date(next).toISOString(),
+            next_fire_reason: "dose",
+            repeat_count: 0,
+            last_triggered_at: null,
+          } satisfies AlarmRecord);
+        }
+        profileStore.put(updatedProfile);
+        profile = updatedProfile;
+      };
+
+      for (const request of [
+        profileRequest,
+        alarmsRequest,
+        prescriptionsRequest,
+        itemsRequest,
+      ]) {
+        request.onsuccess = applyWhenReady;
+        request.onerror = () => transaction.abort();
+      }
+
+      try {
+        await completed;
+      } catch (error) {
+        if (invalidSchedule) {
+          throw new Error(
+            "Only active alarms from confirmed prescriptions can be recalculated.",
+          );
+        }
+        throw error;
+      }
+      if (!profile) throw new Error("Profile settings could not be saved.");
+      return profile;
+    } finally {
+      database.close();
+    }
   }
 
   async getAlarmRepeatTimeoutMs(): Promise<number> {

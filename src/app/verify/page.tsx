@@ -300,11 +300,14 @@ export default function VerifyPage() {
             />
           </label>
           {imagePreview ? (
-            <img
-              alt={messages.verifyChooseImage}
-              className="verify-result__image"
-              src={imagePreview}
-            />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- This is a local object URL, so Next Image optimization does not apply. */}
+              <img
+                alt={messages.verifyChooseImage}
+                className="verify-result__image"
+                src={imagePreview}
+              />
+            </>
           ) : null}
           <Button disabled={busy} onClick={() => void verifyBox()}>
             {busy ? messages.processing : messages.verifyAction}

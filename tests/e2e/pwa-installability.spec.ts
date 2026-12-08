@@ -42,11 +42,17 @@ test("the app shell meets install and offline-cache prerequisites", async ({
 
   const serviceWorkerResponse = await page.request.get("/sw.js");
   expect(serviceWorkerResponse.ok()).toBeTruthy();
+  expect(serviceWorkerResponse.headers()["content-type"]).toContain(
+    "javascript",
+  );
   const activeWorkerState = await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     const registration = await navigator.serviceWorker.ready;
     const worker = registration.active;
     if (!worker) return null;
+    if (registration.scope !== `${location.origin}/`) {
+      throw new Error("The service worker does not control the app root.");
+    }
     if (worker.state !== "activated") {
       await new Promise<void>((resolve, reject) => {
         const handleStateChange = () => {

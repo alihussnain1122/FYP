@@ -118,40 +118,6 @@ async function readAlarm(page: Page): Promise<AlarmRecord> {
   });
 }
 
-async function makeAlarmDue(page: Page, alarmId: string): Promise<void> {
-  await page.evaluate(async (id) => {
-    const database = await new Promise<IDBDatabase>((resolveOpen, reject) => {
-      const request = indexedDB.open("rehbar-e-sehat");
-      request.onsuccess = () => resolveOpen(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise<void>((resolveTransaction, reject) => {
-      const transaction = database.transaction("alarm", "readwrite");
-      const store = transaction.objectStore("alarm");
-      const request = store.get(id);
-      request.onsuccess = () => {
-        if (!request.result) {
-          transaction.abort();
-          reject(new Error("The confirmed alarm could not be found."));
-          return;
-        }
-        store.put({
-          ...request.result,
-          is_active: true,
-          next_fire_at: new Date(Date.now() - 1_000).toISOString(),
-          next_fire_reason: "dose",
-          repeat_count: 0,
-          last_triggered_at: null,
-        });
-      };
-      transaction.oncomplete = () => resolveTransaction();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
-    database.close();
-  }, alarmId);
-}
-
 async function installSpeechStubs(page: Page): Promise<void> {
   await page.addInitScript(() => {
     class TestRecognition {
@@ -202,15 +168,22 @@ async function installSpeechStubs(page: Page): Promise<void> {
         speak: (utterance: TestUtterance) =>
           window.setTimeout(() => utterance.onend?.(), 0),
         cancel: () => undefined,
+        getVoices: () => [
+          { name: "Synthetic Urdu", lang: "ur-PK" },
+          { name: "Synthetic English", lang: "en-US" },
+        ],
       },
     });
   });
 }
 
-test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", async ({
+test("TEST-FR-04/06/07/08/12, TEST-FR-08-PROD-SCHEDULER: create and respond to alarms", async ({
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
+  await page.clock.install({
+    time: new Date("2026-03-16T02:59:00.000Z"),
+  });
   await installSpeechStubs(page);
   await page.goto("/prescriptions");
   await expect(page.locator("html")).toHaveAttribute("lang", "ur");
@@ -259,6 +232,7 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
   }
 
   await page.getByRole("button", { name: "معلومات سنیں" }).click();
+  await page.clock.runFor(5_000);
   await page.getByLabel("میں نے اس خانے کی تصدیق کر لی ہے").check();
   await page.getByRole("button", { name: "میں نے انتباہ سن لیا ہے" }).click();
   await page
@@ -274,13 +248,13 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
   await expect(
     page.getByText("حفاظتی جانچ نہیں ہو سکی", { exact: true }),
   ).toBeVisible();
-  await page.getByLabel("جاگنے کا وقت").fill("07:00");
+  await page.getByLabel("جاگنے کا وقت").fill("08:00");
   await page.getByLabel("ناشتے کا وقت").fill("08:00");
   await page.getByLabel("دوپہر کے کھانے کا وقت").fill("12:00");
   await page.getByLabel("رات کے کھانے کا وقت").fill("18:00");
   await page.getByLabel("سونے کا وقت").fill("22:00");
   await page.getByRole("button", { name: "اوقات بنائیں" }).click();
-  await expect(page.getByLabel("الارم کا وقت")).toHaveValue("07:00");
+  await expect(page.getByLabel("صبح")).toHaveValue("08:00");
   await page.getByRole("button", { name: "الارم محفوظ کریں" }).click();
   await expect(page).toHaveURL(/\/alarms$/);
   await expect(
@@ -311,12 +285,16 @@ test("TEST-FR-04/06/07/08/12: review, confirm, create and respond to alarms", as
   expect(savedPrescription.safety_notice_acknowledged).toBe(true);
 
   const alarm = await readAlarm(page);
-  await makeAlarmDue(page, alarm.alarm_id);
-  await page.goto(`/alarms/ring?alarmId=${encodeURIComponent(alarm.alarm_id)}`);
+  expect(alarm.next_fire_at).toBe("2026-03-16T03:00:00.000Z");
+  await page.clock.runFor(60_000);
   await expect(
     page.getByRole("heading", { name: "دوائی کا وقت" }),
   ).toBeVisible();
-  await expect(page.getByText("TestDrugA")).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "دوائی کا وقت" }).getByRole("heading", {
+      name: "TestDrugA",
+    }),
+  ).toBeVisible();
 
   if (testInfo.project.name.startsWith("chromium")) {
     const ringAxe = await new AxeBuilder({ page }).analyze();

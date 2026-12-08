@@ -13,6 +13,7 @@ export function Button({
   disabled = false,
   onClick,
   buttonRef,
+  className = "",
 }: {
   children: ReactNode;
   variant?: ButtonVariant;
@@ -20,10 +21,11 @@ export function Button({
   disabled?: boolean;
   onClick?: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
+  className?: string;
 }) {
   return (
     <button
-      className={`button button--${variant}`}
+      className={`button button--${variant} ${className}`.trim()}
       disabled={disabled}
       onClick={onClick}
       ref={buttonRef}
@@ -59,11 +61,17 @@ export function Tile({
 export function Card({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
-  return <section className={`card ${className}`.trim()}>{children}</section>;
+  return (
+    <section className={`card ${className}`.trim()} id={id}>
+      {children}
+    </section>
+  );
 }
 
 export function ListItem({
@@ -301,11 +309,15 @@ export function BottomNavigation({
   ariaLabel: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className="bottom-navigation" dir="rtl">
+    <nav aria-label={ariaLabel} className="bottom-navigation">
       {items.map((item) => (
         <Link
           aria-current={item.current ? "page" : undefined}
-          className={`bottom-navigation__item${item.current ? "is-current" : ""}`}
+          className={
+            item.current
+              ? "bottom-navigation__item is-current"
+              : "bottom-navigation__item"
+          }
           href={item.href}
           key={item.href}
         >

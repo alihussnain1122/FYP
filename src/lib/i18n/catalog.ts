@@ -5,8 +5,8 @@ export type Locale = "ur" | "en";
 export type MessageKey = keyof typeof ur;
 export type Messages = Record<MessageKey, string>;
 
-export function getDefaultMessages(): Messages {
-  return ur;
+export function getDefaultMessages(locale: Locale = "ur"): Messages {
+  return locale === "en" ? en : ur;
 }
 
 export async function loadMessages(locale: Locale): Promise<Messages> {

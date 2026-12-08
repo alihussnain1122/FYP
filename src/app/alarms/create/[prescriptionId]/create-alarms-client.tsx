@@ -4,7 +4,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pictogram } from "@/components/pictograms/sprite";
-import { Button, Card, PageHeader, StatusBanner } from "@/components/ui";
+import {
+  Button,
+  Card,
+  PageHeader,
+  StatusBanner,
+  Toggle,
+} from "@/components/ui";
 import { preprocessCapture } from "@/lib/capture/preprocess";
 import {
   DEFAULT_MEAL_OFFSET_MINUTES,
@@ -12,7 +18,9 @@ import {
   MEAL_OFFSETS_PENDING_REVIEW,
   parseFrequency,
   type DailyTimePreferences,
+  type DoseSlot,
 } from "@/lib/alarms/frequency";
+import type { Messages } from "@/lib/i18n/catalog";
 import { useI18n } from "@/lib/i18n/provider";
 import type {
   PrescriptionAggregate,
@@ -21,16 +29,16 @@ import type {
 import { HealthRepository } from "@/lib/storage/health-repository";
 import { ProfileRepository } from "@/lib/storage/repositories";
 import { createAlarmsFromConfirmedSchedule } from "@/lib/review/confirm-schedule";
-import {
-  createSpeechService,
-  getBrowserSpeechEnvironment,
-} from "@/services/speech";
+import { getBrowserSpeechEnvironment } from "@/services/speech";
+import { speakLocalizedText } from "@/services/speech/urdu-speech";
 
 interface ItemPlan {
   times: string[];
+  doseSlots: Array<DoseSlot | null>;
   boxImage: ArrayBuffer | null;
   previewUrl: string | null;
   generated: boolean;
+  enabled: boolean;
 }
 
 const emptyPreferences: DailyTimePreferences = {
@@ -43,7 +51,7 @@ const emptyPreferences: DailyTimePreferences = {
 
 const preferenceFields: Array<{
   key: keyof DailyTimePreferences;
-  message: keyof import("@/lib/i18n/catalog").Messages;
+  message: keyof Messages;
 }> = [
   { key: "wake_time", message: "alarmWakeTime" },
   { key: "breakfast_time", message: "alarmBreakfastTime" },
@@ -51,6 +59,13 @@ const preferenceFields: Array<{
   { key: "dinner_time", message: "alarmDinnerTime" },
   { key: "sleep_time", message: "alarmSleepTime" },
 ];
+
+const doseSlotMessages: Record<DoseSlot, keyof Messages> = {
+  morning: "alarmSlotMorning",
+  noon: "alarmSlotNoon",
+  evening: "alarmSlotEvening",
+  night: "alarmSlotNight",
+};
 
 export function CreateAlarmsClient({
   prescriptionId,
@@ -65,6 +80,7 @@ export function CreateAlarmsClient({
   );
   const [preferences, setPreferences] =
     useState<DailyTimePreferences>(emptyPreferences);
+  const [hasSavedProfileTimes, setHasSavedProfileTimes] = useState(false);
   const [plans, setPlans] = useState<Record<string, ItemPlan>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -95,15 +111,22 @@ export function CreateAlarmsClient({
           dinner_time: profile.dinner_time ?? "",
           sleep_time: profile.sleep_time ?? "",
         });
+        setHasSavedProfileTimes(
+          preferenceFields.every(({ key }) =>
+            /^\d{2}:\d{2}$/.test(profile[key] ?? ""),
+          ),
+        );
         setPlans(
           Object.fromEntries(
             record.items.map((item) => [
               item.item_id,
               {
                 times: [],
+                doseSlots: [],
                 boxImage: item.box_image_blob,
                 previewUrl: null,
                 generated: false,
+                enabled: true,
               } satisfies ItemPlan,
             ]),
           ),
@@ -145,6 +168,9 @@ export function CreateAlarmsClient({
         [item.item_id]: {
           ...current[item.item_id],
           times: times.map((time) => time ?? ""),
+          doseSlots: slots
+            ? [...slots]
+            : Array.from({ length: times.length }, () => null),
           generated: true,
         },
       }));
@@ -159,7 +185,9 @@ export function CreateAlarmsClient({
         if (!plan) return current;
         const times = [...plan.times];
         times[index] = value;
-        return { ...current, [itemId]: { ...plan, times } };
+        const doseSlots = [...plan.doseSlots];
+        if (index >= doseSlots.length) doseSlots[index] = null;
+        return { ...current, [itemId]: { ...plan, times, doseSlots } };
       });
     },
     [],
@@ -171,9 +199,20 @@ export function CreateAlarmsClient({
       if (!plan) return current;
       return {
         ...current,
-        [itemId]: { ...plan, times: [...plan.times, ""] },
+        [itemId]: {
+          ...plan,
+          times: [...plan.times, ""],
+          doseSlots: [...plan.doseSlots, null],
+        },
       };
     });
+  }, []);
+
+  const setItemEnabled = useCallback((itemId: string, enabled: boolean) => {
+    setPlans((current) => ({
+      ...current,
+      [itemId]: { ...current[itemId], enabled },
+    }));
   }, []);
 
   const selectBoxPhoto = useCallback(
@@ -228,14 +267,19 @@ export function CreateAlarmsClient({
     const requiredTimesPresent = preferenceFields.every(({ key }) =>
       /^\d{2}:\d{2}$/.test(preferences[key]),
     );
-    const plansReady = aggregate.items.every((item) => {
-      const times = plans[item.item_id]?.times ?? [];
-      return (
-        times.length > 0 &&
-        times.every((time) => /^\d{2}:\d{2}$/.test(time)) &&
-        item.duration_days !== null
-      );
-    });
+    const enabledItems = aggregate.items.filter(
+      (item) => plans[item.item_id]?.enabled,
+    );
+    const plansReady =
+      enabledItems.length > 0 &&
+      enabledItems.every((item) => {
+        const times = plans[item.item_id]?.times ?? [];
+        return (
+          times.length > 0 &&
+          times.every((time) => /^\d{2}:\d{2}$/.test(time)) &&
+          item.duration_days !== null
+        );
+      });
     if (!requiredTimesPresent) {
       setError(messages.alarmRequiredPreferences);
       return;
@@ -252,9 +296,10 @@ export function CreateAlarmsClient({
       await profileRepository.put({ ...profile, ...preferences });
       await createAlarmsFromConfirmedSchedule({
         prescriptionId,
-        plans: aggregate.items.map((item) => ({
+        plans: enabledItems.map((item) => ({
           itemId: item.item_id,
           times: plans[item.item_id].times,
+          doseSlots: plans[item.item_id].doseSlots,
           boxImage: plans[item.item_id].boxImage,
         })),
         now: Date.now(),
@@ -262,9 +307,12 @@ export function CreateAlarmsClient({
       });
       setCreated(true);
       try {
-        await createSpeechService(getBrowserSpeechEnvironment()).speak(
+        await speakLocalizedText(
           messages.alarmCreated,
           locale,
+          undefined,
+          undefined,
+          getBrowserSpeechEnvironment(),
         );
       } catch {
         setError(messages.speechOutputError);
@@ -323,25 +371,36 @@ export function CreateAlarmsClient({
         </StatusBanner>
       ) : null}
 
-      <Card>
-        <h2>{messages.alarmPreferencesTitle}</h2>
-        <div className="alarm-preferences">
-          {preferenceFields.map(({ key, message }) => (
-            <label className="field" htmlFor={key} key={key}>
-              <span className="field__label">{messages[message]}</span>
-              <input
-                className="field__control"
-                id={key}
-                onChange={(event) =>
-                  updatePreference(key, event.currentTarget.value)
-                }
-                type="time"
-                value={preferences[key]}
-              />
-            </label>
-          ))}
-        </div>
+      <Card className="alarm-schedule-intro">
+        <h2>{messages.alarmScheduleIntroTitle}</h2>
+        <p>{messages.alarmScheduleIntro}</p>
       </Card>
+
+      {hasSavedProfileTimes ? (
+        <StatusBanner tone="information">
+          {messages.alarmUsingSavedTimes}
+        </StatusBanner>
+      ) : (
+        <Card>
+          <h2>{messages.alarmPreferencesTitle}</h2>
+          <div className="alarm-preferences">
+            {preferenceFields.map(({ key, message }) => (
+              <label className="field" htmlFor={key} key={key}>
+                <span className="field__label">{messages[message]}</span>
+                <input
+                  className="field__control"
+                  id={key}
+                  onChange={(event) =>
+                    updatePreference(key, event.currentTarget.value)
+                  }
+                  type="time"
+                  value={preferences[key]}
+                />
+              </label>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {MEAL_OFFSETS_PENDING_REVIEW ? (
         <StatusBanner tone="caution">
@@ -360,6 +419,22 @@ export function CreateAlarmsClient({
             <h2>{item.medicine_name ?? messages.defaultMedicine}</h2>
             <p>{item.quantity}</p>
             <p>
+              {messages.reviewFrequency}:{" "}
+              {item.frequency ?? messages.reviewNotSpecified}
+            </p>
+            <p>
+              {messages.reviewFoodTiming}:{" "}
+              {item.food_timing
+                ? messages[
+                    item.food_timing === "before"
+                      ? "foodBefore"
+                      : item.food_timing === "after"
+                        ? "foodAfter"
+                        : "foodWith"
+                  ]
+                : messages.reviewNotSpecified}
+            </p>
+            <p>
               {messages.alarmDuration}:{" "}
               {item.duration_days ?? messages.reviewNotSpecified}{" "}
               {messages.reviewDays}
@@ -369,8 +444,27 @@ export function CreateAlarmsClient({
                 {messages.alarmUnknownFrequency}
               </StatusBanner>
             ) : null}
+            <div className="alarm-plan-toggle">
+              <Toggle
+                checked={plan?.enabled ?? false}
+                label={messages.alarmToggleEnabled}
+                onChange={(enabled) => setItemEnabled(item.item_id, enabled)}
+              />
+              <small>{messages.alarmToggleDescription}</small>
+            </div>
+            <div className="alarm-daily-schedule">
+              <h3>{messages.alarmDailySchedule}</h3>
+              {plan?.generated ? (
+                <p>
+                  {messages.alarmScheduleCount.replace(
+                    "{count}",
+                    String(plan.times.length),
+                  )}
+                </p>
+              ) : null}
+            </div>
             <Button
-              disabled={saving}
+              disabled={saving || !plan?.enabled}
               onClick={() => generateTimes(item)}
               variant="secondary"
             >
@@ -383,7 +477,11 @@ export function CreateAlarmsClient({
                     htmlFor={`${item.item_id}-time-${timeIndex}`}
                     key={`${item.item_id}-${timeIndex}`}
                   >
-                    <span className="field__label">{messages.alarmTime}</span>
+                    <span className="field__label">
+                      {plan.doseSlots[timeIndex]
+                        ? messages[doseSlotMessages[plan.doseSlots[timeIndex]!]]
+                        : messages.alarmTime}
+                    </span>
                     <input
                       className="field__control"
                       id={`${item.item_id}-time-${timeIndex}`}

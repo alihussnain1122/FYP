@@ -6,6 +6,7 @@ import {
 import { getFirstDoseDate } from "@/lib/alarms/alarm-time";
 import type { AlarmRecord } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
+import type { DoseSlot } from "@/lib/alarms/frequency";
 import {
   MedicationSchedule,
   type ScheduleConfirmation,
@@ -21,6 +22,7 @@ export async function confirmReviewSchedule(
 export interface ConfirmedAlarmPlan {
   itemId: string;
   times: string[];
+  doseSlots?: Array<DoseSlot | null>;
   boxImage: ArrayBuffer | null;
 }
 
@@ -54,7 +56,7 @@ export async function createAlarmsFromConfirmedSchedule(input: {
     const today = new Date(input.now + 5 * 60 * 60_000)
       .toISOString()
       .slice(0, 10);
-    return plan.times.map((time) => {
+    return plan.times.map((time, index) => {
       const startDate = getFirstDoseDate(time, today, input.now);
       const { endDate } = createDateRange(startDate, durationDays);
       return MedicationAlarm.createAlarm(
@@ -63,6 +65,7 @@ export async function createAlarmsFromConfirmedSchedule(input: {
         {
           alarmId: crypto.randomUUID(),
           alarmTime: time,
+          doseSlot: plan.doseSlots?.[index] ?? null,
           startDate,
           endDate,
           boxImage: plan.boxImage,

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import * as ReactDOM from "react-dom";
+import { cookies } from "next/headers";
 import { AppShell } from "@/components/layout/app-shell";
 import { PictogramSprite } from "@/components/pictograms/sprite";
 import { PwaProvider } from "@/components/pwa/provider";
@@ -30,11 +31,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: ReactNode;
 }>) {
+  const localeCookie = (await cookies()).get("rehbar-locale")?.value;
+  const initialLocale = localeCookie === "en" ? "en" : "ur";
+
   ReactDOM.preload("/fonts/noto-naskh-arabic.woff2", {
     as: "font",
     crossOrigin: "anonymous",
@@ -42,10 +46,10 @@ export default function RootLayout({
   });
 
   return (
-    <html lang="ur" dir="rtl">
+    <html lang={initialLocale} dir={initialLocale === "ur" ? "rtl" : "ltr"}>
       <body>
         <PictogramSprite />
-        <I18nProvider>
+        <I18nProvider initialLocale={initialLocale}>
           <PwaProvider>
             <AppShell>{children}</AppShell>
           </PwaProvider>

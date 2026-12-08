@@ -1,40 +1,32 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { resolve, sep } from "node:path";
 
-const routeHtmlPath = resolve(".next/server/app/index.html");
 const outputDirectory = resolve(".next");
 const budgetBytes = 170 * 1024;
-const html = readFileSync(routeHtmlPath, "utf8");
-const assets = new Set();
-
-for (const match of html.matchAll(/<script\b[^>]*>/gi)) {
-  const tag = match[0];
-  if (/\bnomodule\b/i.test(tag)) continue;
-  const source = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
-  if (source?.startsWith("/_next/static/")) assets.add(source);
+const buildManifestPath = resolve(".next/build-manifest.json");
+if (!existsSync(buildManifestPath)) {
+  throw new Error("Run npm run build before checking the first-route size.");
 }
-
-for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
-  const tag = match[0];
-  if (!/\b(?:as=["']script["']|rel=["']modulepreload["'])/i.test(tag)) {
-    continue;
-  }
-  const source = tag.match(/\b(?:href|imagesrcset)=["']([^"']+)["']/i)?.[1];
-  if (source?.startsWith("/_next/static/")) assets.add(source);
-}
+const buildManifest = JSON.parse(readFileSync(buildManifestPath, "utf8"));
+const assets = new Set([
+  ...(buildManifest.rootMainFiles ?? []),
+  ...(buildManifest.polyfillFiles ?? []),
+  ...(buildManifest.pagesChunkGroupBootstrapParams?.["/page"]?.otherChunks ??
+    []),
+]);
 
 if (assets.size === 0) {
-  throw new Error(`No initial JavaScript assets found in ${routeHtmlPath}.`);
+  throw new Error("No initial JavaScript assets found in the build manifest.");
 }
 
 const files = [...assets].map((asset) => {
   const filePath = resolve(
     outputDirectory,
-    decodeURIComponent(asset).replace(/^\/_next\//, ""),
+    decodeURIComponent(asset).replace(/^\/?_next\/?/, ""),
   );
   if (!filePath.startsWith(`${outputDirectory}${sep}`)) {
-    throw new Error(`Unexpected asset path in ${routeHtmlPath}: ${asset}`);
+    throw new Error(`Unexpected asset path: ${asset}`);
   }
 
   const contents = readFileSync(filePath);

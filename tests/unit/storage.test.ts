@@ -3,7 +3,10 @@
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/lib/storage/database";
-import { ProfileRepository } from "@/lib/storage/repositories";
+import {
+  ProfileRepository,
+  type UserProfileSettings,
+} from "@/lib/storage/repositories";
 import { ChatRepository } from "@/lib/storage/chat-repository";
 import { VerificationRepository } from "@/lib/storage/verification-repository";
 import {
@@ -14,6 +17,119 @@ import {
 
 const databaseName = "rehbar-foundations-test";
 let factory: IDBFactory;
+
+async function seedAlarmSchedule(status: "confirmed" | "draft"): Promise<void> {
+  const database = await createDatabase(factory, databaseName);
+  const transaction = database.transaction(
+    ["prescription", "prescription_item", "alarm"],
+    "readwrite",
+  );
+  transaction.objectStore("prescription").put({
+    prescription_id: "prescription-anchor",
+    user_id: "local-user",
+    captured_at: "2026-03-15T00:00:00.000Z",
+    confirmed_at: status === "confirmed" ? "2026-03-15T01:00:00.000Z" : null,
+    doctor_name: null,
+    image_blob: null,
+    status,
+    has_low_conf_fields: false,
+    safety_status: "checked",
+    safety_notice_acknowledged: true,
+    safety_notice_spoken: true,
+    demonstration: false,
+  });
+  transaction.objectStore("prescription_item").put({
+    item_id: "item-anchor",
+    prescription_id: "prescription-anchor",
+    medicine_id: null,
+    medicine_name: "TestDrugA",
+    salt: null,
+    strength: null,
+    quantity: "1",
+    frequency: "OD",
+    food_timing: null,
+    duration_days: 3,
+    confidence: "high",
+    field_confidence: {
+      brand_name: "high",
+      salt: "high",
+      strength: "high",
+      quantity: "high",
+      frequency: "high",
+      food_timing: "high",
+      duration_days: "high",
+    },
+    verified_fields: [],
+    user_verified: status === "confirmed",
+    box_image_blob: null,
+  });
+  transaction.objectStore("alarm").put({
+    alarm_id: "alarm-anchor",
+    prescription_id: "prescription-anchor",
+    item_id: "item-anchor",
+    box_id: null,
+    alarm_time: "08:00",
+    dose_slot: "morning",
+    repeat_days: "daily",
+    voice_text_ur: "Test reminder",
+    is_confirmed: true,
+    is_active: true,
+    start_date: "2026-03-16",
+    end_date: "2026-03-18",
+    timezone: "Asia/Karachi",
+    next_fire_at: "2026-03-16T03:00:00.000Z",
+    next_fire_reason: "dose",
+    repeat_count: 0,
+    last_triggered_at: null,
+    box_image_blob: null,
+  });
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  database.close();
+}
+
+async function readProfileAndAlarm(): Promise<{
+  settings: UserProfileSettings;
+  alarm: { alarm_time: string; next_fire_at: string | null };
+}> {
+  const database = await createDatabase(factory, databaseName);
+  const transaction = database.transaction(
+    ["user_profile", "alarm"],
+    "readonly",
+  );
+  const [settings, alarm] = await Promise.all(
+    [
+      transaction.objectStore("user_profile").get("local-user"),
+      transaction.objectStore("alarm").get("alarm-anchor"),
+    ].map(
+      (request) =>
+        new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    ),
+  );
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  database.close();
+  const savedAlarm = alarm as {
+    alarm_time: string;
+    next_fire_at: string | null;
+  };
+  return {
+    settings: settings as UserProfileSettings,
+    alarm: {
+      alarm_time: savedAlarm.alarm_time,
+      next_fire_at: savedAlarm.next_fire_at,
+    },
+  };
+}
 
 afterEach(async () => {
   const request = factory.deleteDatabase(databaseName);
@@ -94,6 +210,60 @@ describe("IndexedDB schema and repositories", () => {
     expect((await profiles.getOrCreate()).alarm_repeat_interval_minutes).toBe(
       12,
     );
+  });
+
+  it("recalculates only approved active alarms from confirmed schedules", async () => {
+    factory = new IDBFactory();
+    const profiles = new ProfileRepository(factory, databaseName);
+    await profiles.saveSettings({ wake_time: "08:00" });
+    await seedAlarmSchedule("confirmed");
+
+    await profiles.saveSettingsAndRecomputeConfirmedAlarms(
+      { wake_time: "09:00" },
+      [
+        {
+          alarm_id: "alarm-anchor",
+          expected_alarm_time: "08:00",
+          alarm_time: "09:00",
+        },
+      ],
+      Date.parse("2026-03-16T03:00:00.000Z"),
+    );
+
+    const saved = await readProfileAndAlarm();
+    expect(saved.settings).toMatchObject({ wake_time: "09:00" });
+    expect(saved.alarm).toEqual({
+      alarm_time: "09:00",
+      next_fire_at: "2026-03-16T04:00:00.000Z",
+    });
+  });
+
+  it("rejects anchor recalculation for an unconfirmed prescription atomically", async () => {
+    factory = new IDBFactory();
+    const profiles = new ProfileRepository(factory, databaseName);
+    await profiles.saveSettings({ wake_time: "08:00" });
+    await seedAlarmSchedule("draft");
+
+    await expect(
+      profiles.saveSettingsAndRecomputeConfirmedAlarms(
+        { wake_time: "09:00" },
+        [
+          {
+            alarm_id: "alarm-anchor",
+            expected_alarm_time: "08:00",
+            alarm_time: "09:00",
+          },
+        ],
+        Date.parse("2026-03-16T03:00:00.000Z"),
+      ),
+    ).rejects.toThrow(/active alarms from confirmed prescriptions/);
+
+    const saved = await readProfileAndAlarm();
+    expect(saved.settings).toMatchObject({ wake_time: "08:00" });
+    expect(saved.alarm).toEqual({
+      alarm_time: "08:00",
+      next_fire_at: "2026-03-16T03:00:00.000Z",
+    });
   });
 
   it("keeps chat local and supports explicit deletion", async () => {

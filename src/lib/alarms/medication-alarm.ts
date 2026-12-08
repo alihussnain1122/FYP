@@ -12,6 +12,7 @@ import {
 export interface CreateAlarmInput {
   alarmId: string;
   alarmTime: string;
+  doseSlot?: "morning" | "noon" | "evening" | "night" | null;
   startDate: string;
   endDate: string;
   boxImage: ArrayBuffer | null;
@@ -58,6 +59,7 @@ export class MedicationAlarm {
       item_id: item.item_id,
       box_id: null,
       alarm_time: input.alarmTime,
+      dose_slot: input.doseSlot ?? null,
       repeat_days: "daily",
       voice_text_ur: `${item.medicine_name}، ${item.quantity}`,
       is_confirmed: true,

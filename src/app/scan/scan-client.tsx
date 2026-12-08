@@ -32,6 +32,7 @@ import {
   createSpeechService,
   getBrowserSpeechEnvironment,
 } from "@/services/speech";
+import { speakLocalizedText } from "@/services/speech/urdu-speech";
 import type {
   ExtractionErrorCode,
   ExtractionProgressStage,
@@ -175,9 +176,12 @@ export function ScanClient({ demonstration }: ScanClientProps) {
   const announce = useCallback(
     async (text: string) => {
       try {
-        await createSpeechService(getBrowserSpeechEnvironment()).speak(
+        await speakLocalizedText(
           text,
           locale,
+          undefined,
+          undefined,
+          getBrowserSpeechEnvironment(),
         );
       } catch {
         setSpeechError(messages.speechOutputError);
@@ -371,7 +375,6 @@ export function ScanClient({ demonstration }: ScanClientProps) {
   return (
     <div className="scan-page">
       <PageHeader title={messages.scanTitle} titleId="scan-title" />
-      <p className="scan-intro">{messages.scanInstructions}</p>
       {demonstration ? (
         <p className="demonstration-label">Demonstration data</p>
       ) : null}
@@ -381,6 +384,14 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       ) : null}
 
       <Card className="scan-card">
+        <div className="scan-camera-frame">
+          <Pictogram
+            className="scan-camera-frame__icon"
+            name="icon-camera-frame"
+          />
+          <h2>{messages.scanFrameTitle}</h2>
+          <p>{messages.scanFramePrompt}</p>
+        </div>
         <div className="scan-actions">
           <input
             accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -418,6 +429,9 @@ export function ScanClient({ demonstration }: ScanClientProps) {
             {messages.captureChooseGallery}
           </Button>
         </div>
+        <StatusBanner tone="information">
+          {messages.scanClarityNotice}
+        </StatusBanner>
         <p className="scan-file-note">
           {messages.captureFileLimit.replace(
             "{size}",

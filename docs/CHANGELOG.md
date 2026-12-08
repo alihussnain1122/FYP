@@ -84,3 +84,22 @@
 - `npm run audit`: zero vulnerabilities.
 - `npm run check:first-route-size`: 148,812 bytes gzip (145.3 KiB), under the 170 KiB gate.
 - Physical-device alarm delivery and deployed Lighthouse results remain unverified; browser emulation does not prove background delivery.
+
+## Unreleased — Phase 4.1 UI conformance and bug fixes
+
+### Fixed and aligned
+
+- **A — Locale direction:** server-render `lang`/`dir` from the saved locale cookie, keep locale changes synchronized, use logical layout rules, mirror directional icons, and verify navigation order, alignment, overflow, and fixed tab geometry in both locales.
+- **B — Urdu voice:** wait for voice-list updates, prefer `ur-PK`, never send Urdu script to an English voice, and fall back to transliterated Roman Urdu or displayed text. Added local Profile voice diagnostics and device-specific Urdu voice installation instructions.
+- **C — Service worker:** preserve the root `/sw.js` deployment path and add a production-build Playwright check for JavaScript response type, root registration/activation, page control, and cached-shell navigation offline. The reported historical Vercel error was not reproduced during verification.
+- **D — Screen conformance:** restore scan framing/clarity guidance, extracted-information and medicine-details hierarchy, schedule instructions/slot labels/alarm toggle, and the empty chat state. Add W01-W08 element-by-element conformance records and source wireframe/screen comparisons.
+- **E — Bottom navigation:** keep all four tabs equal-size across routes, show active state without layout changes, and capture route screenshots at 360x640, 390x844, and 430x932 in Urdu and English.
+- **F — Profile anchors and alarms:** clarify that profile times calculate schedule times rather than create alarms. Changing anchors previews old/new confirmed-alarm times and requires approval before an atomic confirmed-only recomputation. Test rings remain ephemeral and never write alarm or dose-log records.
+- **G — Quality and expiry:** correct date-only expiry boundaries to Asia/Karachi (valid through the end of that day), document the local object-URL preview lint exception, and retain direction-property checks.
+- Compact the home hierarchy at 360x640 so the safety reminder remains visible above navigation; reuse complete profile time anchors on the schedule screen instead of repeating all five inputs.
+
+### Conformance artifacts
+
+- Bilingual W01-W08 and gap-screen screenshots: `docs/design/phase4-1/`.
+- Wireframe-to-screen comparisons and per-screen notes: `docs/design/conformance/`.
+- Urdu strings introduced for scan, review, schedule, chat-empty, and diagnostic copy are tracked in `docs/i18n-review.md`.

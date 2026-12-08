@@ -33,12 +33,25 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("ur");
-  const [messages, setMessages] = useState<Messages>(getDefaultMessages);
+export function I18nProvider({
+  children,
+  initialLocale = "ur",
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocale] = useState<Locale>(initialLocale);
+  const [messages, setMessages] = useState<Messages>(() =>
+    getDefaultMessages(initialLocale),
+  );
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const localeChangeVersion = useRef(0);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = locale === "ur" ? "rtl" : "ltr";
+  }, [locale]);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +66,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         if (localeChangeVersion.current !== 0) return;
         const speech = await import("@/services/speech");
         speech.setDefaultSpeechRate(profile.voice_speed);
-        if (active && isLocale(profile.preferred_language)) {
+        if (
+          active &&
+          initialLocale === "ur" &&
+          isLocale(profile.preferred_language) &&
+          profile.preferred_language !== initialLocale
+        ) {
           const preferredLocale = profile.preferred_language;
           const preferredMessages = await loadMessages(preferredLocale);
           if (!active || localeChangeVersion.current !== 0) {
@@ -61,6 +79,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           }
           setLocale(preferredLocale);
           setMessages(preferredMessages);
+          setProfile(profile);
+          document.cookie = `rehbar-locale=${preferredLocale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+        } else if (active) {
           setProfile(profile);
         }
       } catch (error) {
@@ -75,12 +96,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = locale;
-    document.documentElement.dir = locale === "ur" ? "rtl" : "ltr";
-  }, [locale]);
+  }, [initialLocale]);
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
     const version = ++localeChangeVersion.current;
@@ -92,14 +108,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         nextLocale,
       );
       if (version !== localeChangeVersion.current) return;
+      document.cookie = `rehbar-locale=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+      document.documentElement.lang = nextLocale;
+      document.documentElement.dir = nextLocale === "ur" ? "rtl" : "ltr";
+      setLocale(nextLocale);
+      setMessages(nextMessages);
+      if (version !== localeChangeVersion.current) return;
       const savedProfile = await new ProfileRepository(
         window.indexedDB,
       ).getOrCreate();
       if (version !== localeChangeVersion.current) return;
       const speech = await import("@/services/speech");
       speech.setDefaultSpeechRate(savedProfile.voice_speed);
-      setLocale(nextLocale);
-      setMessages(nextMessages);
       setProfile(savedProfile);
       setPersistenceError(null);
     } catch (error) {

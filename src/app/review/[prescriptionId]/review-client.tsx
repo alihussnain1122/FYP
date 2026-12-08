@@ -28,6 +28,7 @@ import {
   createSpeechService,
   getBrowserSpeechEnvironment,
 } from "@/services/speech";
+import { speakLocalizedText } from "@/services/speech/urdu-speech";
 
 const fieldLabels: Record<
   ReviewField,
@@ -314,7 +315,6 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
     setSpeaking(true);
     setError(null);
     try {
-      const speech = createSpeechService(getBrowserSpeechEnvironment());
       for (const item of items) {
         const parts = [
           item.medicine_name,
@@ -325,11 +325,23 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
             : `${item.duration_days} ${messages.reviewDays}`,
         ].filter(isValue);
         if (parts.length > 0) {
-          await speech.speak(parts.join("، "), locale);
+          await speakLocalizedText(
+            parts.join("، "),
+            locale,
+            undefined,
+            undefined,
+            getBrowserSpeechEnvironment(),
+          );
         }
       }
       for (const warning of warnings) {
-        await speech.speak(warning.message_ur, locale);
+        await speakLocalizedText(
+          locale === "ur" ? warning.message_ur : warning.message_en,
+          locale,
+          undefined,
+          undefined,
+          getBrowserSpeechEnvironment(),
+        );
         setSpokenWarningIds((current) =>
           current.includes(warning.warning_id)
             ? current
@@ -337,7 +349,13 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
         );
       }
       if (safetyStatus === "not_checked") {
-        await speech.speak(messages.safetyNotChecked, locale);
+        await speakLocalizedText(
+          messages.safetyNotChecked,
+          locale,
+          undefined,
+          undefined,
+          getBrowserSpeechEnvironment(),
+        );
         setSafetyNoticeSpoken(true);
       }
       setReviewSpoken(true);
@@ -510,6 +528,10 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
         title={messages.reviewTitle}
         titleId="review-title"
       />
+      <Card className="review-intro">
+        <h2>{messages.reviewExtractedTitle}</h2>
+        <p>{messages.reviewExtractedSubtitle}</p>
+      </Card>
       {aggregate.prescription.demonstration ? (
         <p className="demonstration-label">{messages.demonstrationData}</p>
       ) : null}
@@ -529,14 +551,6 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
           </Button>
         </div>
       ) : null}
-      {safetyStatus === "not_checked" ? (
-        <div id="safety-not-checked-notice">
-          <StatusBanner tone="caution">
-            {messages.safetyNotChecked}
-          </StatusBanner>
-        </div>
-      ) : null}
-
       {imageUrl ? (
         <details className="review-prescription-image">
           <summary>{messages.reviewViewPrescription}</summary>
@@ -550,6 +564,7 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
         </details>
       ) : null}
 
+      <h2 className="review-section-title">{messages.reviewMedicineDetails}</h2>
       {items.map((item, index) => {
         const fields: ReviewField[] = [
           "brand_name",
@@ -677,6 +692,43 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
         );
       })}
 
+      {safetyStatus !== "stale" ? (
+        <Card className="review-safety-panel" id="safety-check-panel">
+          <h2>{messages.reviewSafetyStageTitle}</h2>
+          <p>{messages.reviewSafetyStageDescription}</p>
+          <p>
+            {safetyStatus === "checked"
+              ? messages.reviewSafetyChecked
+              : messages.safetyNotChecked}
+          </p>
+          <h3>{messages.reviewSafetyChecksTitle}</h3>
+          <ul>
+            {[
+              messages.reviewSafetyPrescriptionInfo,
+              messages.reviewSafetyDoseTiming,
+              messages.reviewSafetyPossibleIssues,
+            ].map((label) => (
+              <li key={label}>
+                <span>{label}</span>
+                <strong>
+                  {safetyStatus === "checked"
+                    ? messages.reviewSafetyCheckComplete
+                    : messages.reviewSafetyCheckNeeded}
+                </strong>
+              </li>
+            ))}
+          </ul>
+          <p>{messages.profileDisclaimer}</p>
+          <Button
+            disabled={saving || speaking}
+            onClick={() => void recheckSafety()}
+            variant="secondary"
+          >
+            {saving ? messages.processing : messages.reviewRecheckSafety}
+          </Button>
+        </Card>
+      ) : null}
+
       {safetyStatus !== "stale" &&
         warnings.map((warning) => {
           const spoken = spokenWarningIds.includes(warning.warning_id);
@@ -686,7 +738,7 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
           return (
             <Card className="review-warning" key={warning.warning_id}>
               <h2>{messages.reviewSafetyWarning}</h2>
-              <p lang="ur" dir="rtl">
+              <p lang="ur" dir="auto">
                 {warning.message_ur}
               </p>
               <p>{warning.message_en}</p>
@@ -733,6 +785,9 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
       ) : null}
 
       <div className="button-row review-actions">
+        <StatusBanner tone="information">
+          {messages.reviewInformationNotice}
+        </StatusBanner>
         <Button
           disabled={speaking || saving}
           onClick={() => void readReviewAloud()}

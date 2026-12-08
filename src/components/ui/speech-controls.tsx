@@ -8,6 +8,7 @@ import {
   SpeechUnavailableError,
 } from "@/services/speech";
 import { useI18n } from "@/lib/i18n/provider";
+import { speakLocalizedText } from "@/services/speech/urdu-speech";
 import { Pictogram } from "../pictograms/sprite";
 import { Button } from "./index";
 
@@ -80,9 +81,12 @@ export function VoiceControl({ speakText = "" }: { speakText?: string }) {
   async function speak() {
     setSpeechState("speaking");
     try {
-      await createSpeechService(getBrowserSpeechEnvironment()).speak(
+      await speakLocalizedText(
         speakText || text,
         locale,
+        undefined,
+        undefined,
+        getBrowserSpeechEnvironment(),
       );
       setSpeechState("idle");
     } catch (error) {
@@ -173,10 +177,15 @@ export function SpeakButton({
     setSpeaking(true);
     setErrorMessage("");
     try {
-      const speech = createSpeechService(getBrowserSpeechEnvironment());
       const phrases = Array.isArray(text) ? text : [text];
       for (const phrase of phrases) {
-        await speech.speak(phrase, locale);
+        await speakLocalizedText(
+          phrase,
+          locale,
+          undefined,
+          undefined,
+          getBrowserSpeechEnvironment(),
+        );
       }
     } catch (error) {
       console.error("Speech playback failed.", error);
