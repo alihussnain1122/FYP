@@ -103,3 +103,20 @@
 - Bilingual W01-W08 and gap-screen screenshots: `docs/design/phase4-1/`.
 - Wireframe-to-screen comparisons and per-screen notes: `docs/design/conformance/`.
 - Urdu strings introduced for scan, review, schedule, chat-empty, and diagnostic copy are tracked in `docs/i18n-review.md`.
+
+### Phase 4.1 evidence follow-up
+
+- Corrected the service-worker status so the server-rendered, pre-hydration page never reports registration failure. The production HTML and service-worker registration/offline-shell tests pass; the deployed historical failure itself was not reproduced.
+- Kept the standard Turbopack first-route gate at 170 KiB. The earlier 168.8 KiB reading came from the Webpack analyzer output and included a conditional 38.6 KiB legacy-polyfill asset; the comparable production build now measures 133,302 bytes (130.2 KiB). The initial chunk scan confirms PDF.js is absent.
+- Deferred locale dictionary selection, the home alarm/storage repository, and Profile diagnostic/install cards from the default first-route chunk.
+- Production fake-clock tests now distinguish app-open firing, hidden-visibility simulation, and overdue alarm recovery on app resume. A fully closed app cannot execute the in-app scheduler at the exact alarm time; device delivery remains subject to EXC-02.
+- Added a reverse English-to-Urdu reload check, fixed bottom-navigation measurements (93.5px tab width, 48px tab height, 22px icons, 72px bar at 390px viewport width), and a navigation-source CLS assertion of 0 across client-side route changes.
+- Profile Voice check, Alarm check, and the ephemeral Test alarm journey are exercised; screenshots are `docs/design/phase4-1/voice-check-profile-390x844.png`, `docs/design/phase4-1/alarm-check-profile-390x844.png`, and `docs/design/phase4-1/test-alarm-ring-390x844.png`.
+
+### Validation results
+
+- `npm run verify`: passed lint, logical-direction and emoji checks, repository-wide Prettier, TypeScript, 119 unit tests, and the production build.
+- `npm run test:e2e -- --workers=2`: 78 passed, 30 intentional platform/project skips, 0 failures across Chromium/WebKit desktop/mobile.
+- `npm run test:e2e:production-pwa`: 5 passed, including initial server-rendered HTML, service-worker/offline shell, app-open alarm firing, hidden-visibility simulation, and resume recovery.
+- `npm run audit`: 0 vulnerabilities. `npm run check:first-route-size`: 133,302 bytes gzip (130.2 KiB), below the 170 KiB gate.
+- The result does not verify physical Android/iPhone background notification delivery or a deployed Lighthouse median.

@@ -1,7 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import { InstallCard } from "@/components/pwa/install-card";
 import { AlarmRepository } from "@/lib/alarms/alarm-repository";
 import {
   getDoseTime,
@@ -26,8 +26,28 @@ import type {
 } from "@/lib/storage/repositories";
 import { ProfileRepository } from "@/lib/storage/repositories";
 import { formatNumerals } from "@/lib/locale/digits";
-import { VoiceCheckCard } from "@/components/profile/voice-check-card";
-import { AlarmCheckCard } from "@/components/alarms/alarm-check-card";
+
+const InstallCard = dynamic(
+  () =>
+    import("@/components/pwa/install-card").then(
+      (module) => module.InstallCard,
+    ),
+  { loading: () => null },
+);
+const VoiceCheckCard = dynamic(
+  () =>
+    import("@/components/profile/voice-check-card").then(
+      (module) => module.VoiceCheckCard,
+    ),
+  { loading: () => null },
+);
+const AlarmCheckCard = dynamic(
+  () =>
+    import("@/components/alarms/alarm-check-card").then(
+      (module) => module.AlarmCheckCard,
+    ),
+  { loading: () => null },
+);
 
 interface AnchorAlarmChange extends ConfirmedAlarmTimeChange {
   medicine_name: string;

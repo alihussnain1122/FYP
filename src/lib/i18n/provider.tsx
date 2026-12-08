@@ -36,14 +36,14 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({
   children,
   initialLocale = "ur",
+  initialMessages = getDefaultMessages(),
 }: {
   children: ReactNode;
   initialLocale?: Locale;
+  initialMessages?: Messages;
 }) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
-  const [messages, setMessages] = useState<Messages>(() =>
-    getDefaultMessages(initialLocale),
-  );
+  const [messages, setMessages] = useState<Messages>(initialMessages);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const localeChangeVersion = useRef(0);

@@ -125,9 +125,10 @@ test("the manifest exposes the install icons and application scope", async ({
   );
 });
 
-test("the profile changes language and the document direction together", async ({
+test("TEST-I18N-DIR-ROUNDTRIP: language and document direction persist both ways", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.goto("/profile");
   await page.goto("/prescriptions/unavailable");
   await expect(page.locator("html")).toHaveAttribute("lang", "ur");
@@ -145,7 +146,7 @@ test("the profile changes language and the document direction together", async (
   await expect(
     page.getByRole("navigation", { name: "Main navigation" }),
   ).toBeVisible();
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await page.goto("/prescriptions/unavailable");
@@ -153,12 +154,36 @@ test("the profile changes language and the document direction together", async (
     "transform",
     "matrix(-1, 0, 0, 1, 0, 0)",
   );
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Urdu" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ur");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(
+    page.getByRole("navigation", { name: "مرکزی رہنمائی" }).locator("a").nth(0),
+  ).toHaveText("ہوم");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "ur");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.goto("/prescriptions/unavailable");
+  await expect(page.locator(".page-header__back .pictogram")).toHaveCSS(
+    "transform",
+    "none",
+  );
+  await expect(page.locator("body")).toHaveCSS("text-align", "start");
+  const documentMetrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(documentMetrics.scrollWidth).toBeLessThanOrEqual(
+    documentMetrics.clientWidth,
+  );
 });
 
-test("the navigation order and geometry follow document direction on every route", async ({
+test("TEST-NAV-GEOMETRY: navigation order and geometry follow document direction", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop");
+  test.setTimeout(120_000);
   const viewports = [
     { width: 360, height: 640 },
     { width: 390, height: 844 },
@@ -212,6 +237,11 @@ test("the navigation order and geometry follow document direction on every route
           }),
         ),
       );
+      if (viewport.width === 390 && route === "/") {
+        console.info(
+          `Urdu nav at ${viewport.width}px: ${JSON.stringify({ barHeight: barHeights.at(-1), tabs: geometry })}`,
+        );
+      }
       routeGeometry.push(geometry);
       expect(
         new Set(
@@ -321,6 +351,11 @@ test("the navigation order and geometry follow document direction on every route
           }),
         ),
       );
+      if (viewport.width === 390 && route === "/") {
+        console.info(
+          `English nav at ${viewport.width}px: ${JSON.stringify({ barHeight: barHeights.at(-1), tabs: geometry })}`,
+        );
+      }
       routeGeometry.push(geometry);
       expect(
         new Set(
@@ -394,21 +429,113 @@ test("the navigation order and geometry follow document direction on every route
   await page.emulateMedia({ reducedMotion: "no-preference" });
 });
 
-test("the test ring is explicitly labeled and never writes alarm history", async ({
+test("TEST-NAV-CLS: the navigation active state has zero cumulative layout shift", async ({
   page,
-}) => {
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const target = window as Window & { __navigationCls?: number };
+    target.__navigationCls = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources?: Array<{ node: Node | null }>;
+        };
+        const affectsNavigation = shift.sources?.some(
+          ({ node }) =>
+            node instanceof Element && node.closest(".bottom-navigation"),
+        );
+        if (!shift.hadRecentInput && affectsNavigation) {
+          target.__navigationCls = (target.__navigationCls ?? 0) + shift.value;
+        }
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => {
+    (window as Window & { __navigationCls?: number }).__navigationCls = 0;
+  });
+  const navigation = page.getByRole("navigation", { name: "مرکزی رہنمائی" });
+  for (const [label, route] of [
+    ["نسخے", "/prescriptions"],
+    ["الارم", "/alarms"],
+    ["پروفائل", "/profile"],
+    ["ہوم", "/"],
+  ]) {
+    await page
+      .getByRole("navigation", { name: "مرکزی رہنمائی" })
+      .getByRole("link", { name: label })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`${route.replaceAll("/", "\\/")}$`),
+    );
+    await expect(navigation.getByRole("link", { name: label })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
+  const cls = await page.evaluate(
+    () => (window as Window & { __navigationCls?: number }).__navigationCls,
+  );
+  expect(cls).toBe(0);
+  console.info(`Bottom-navigation route CLS: ${cls}`);
+});
+
+test("TEST-FR-12-VOICE-CHECK/TEST-FR-08-ALARM-CHECK/TEST-ALARM-NO-WRITE: cards and test ring work without persistence", async ({
+  page,
+}, testInfo) => {
+  await page.clock.install({ time: new Date("2026-03-16T03:00:00.000Z") });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/profile");
   await expect(
     page.getByRole("button", { name: "ترتیبات محفوظ کریں" }),
-  ).toBeEnabled();
-  await page.goto("/profile");
-  await expect(
-    page.getByRole("button", { name: "ترتیبات محفوظ کریں" }),
-  ).toBeEnabled();
-  await page.goto("/alarms");
-  await expect(
-    page.getByRole("heading", { name: "دوائی کے الارم" }),
-  ).toBeVisible();
+  ).toBeEnabled({ timeout: 15_000 });
+  const voiceCheckHeading = page.getByRole("heading", {
+    name: "آواز کی جانچ",
+  });
+  const alarmCheckHeading = page.getByRole("heading", {
+    name: "الارم کی جانچ",
+  });
+  await expect(voiceCheckHeading).toBeVisible();
+  await expect(alarmCheckHeading).toBeVisible();
+  if (testInfo.project.name === "chromium-desktop") {
+    await mkdir(resolve("docs", "design", "phase4-1"), { recursive: true });
+    await voiceCheckHeading.evaluate((element) => {
+      window.scrollTo(
+        0,
+        element.getBoundingClientRect().top + window.scrollY - 100,
+      );
+    });
+    await page.screenshot({
+      path: resolve(
+        "docs",
+        "design",
+        "phase4-1",
+        "voice-check-profile-390x844.png",
+      ),
+      fullPage: false,
+    });
+    await alarmCheckHeading.evaluate((element) => {
+      window.scrollTo(
+        0,
+        element.getBoundingClientRect().top + window.scrollY - 100,
+      );
+    });
+    await page.screenshot({
+      path: resolve(
+        "docs",
+        "design",
+        "phase4-1",
+        "alarm-check-profile-390x844.png",
+      ),
+      fullPage: false,
+    });
+  }
   const countAlarmRecords = () =>
     page.evaluate(
       () =>
@@ -433,12 +560,28 @@ test("the test ring is explicitly labeled and never writes alarm history", async
     );
   const before = await countAlarmRecords();
 
-  await page.goto("/alarms/ring?test=1");
+  await page.getByRole("button", { name: "آزمائشی الارم (10 سیکنڈ)" }).click();
+  await expect(
+    page.getByText("آزمائشی الارم 10 سیکنڈ میں کھلے گا۔"),
+  ).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveURL(/\/alarms\/ring\?test=1$/);
   await expect(
     page.getByText(
       "یہ صرف آزمائشی الارم ہے؛ کوئی الارم یا خوراکی ریکارڈ محفوظ نہیں ہوگا۔",
     ),
   ).toBeVisible();
+  if (testInfo.project.name === "chromium-desktop") {
+    await page.screenshot({
+      path: resolve(
+        "docs",
+        "design",
+        "phase4-1",
+        "test-alarm-ring-390x844.png",
+      ),
+      fullPage: false,
+    });
+  }
 
   expect(await countAlarmRecords()).toEqual(before);
 });

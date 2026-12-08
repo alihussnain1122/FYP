@@ -7,7 +7,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useI18n } from "@/lib/i18n/provider";
@@ -25,35 +24,16 @@ interface PwaContextValue {
 
 const PwaContext = createContext<PwaContextValue | null>(null);
 
-function subscribeToStaticDeviceState(): () => void {
-  return () => {};
-}
-
-function getServerDeviceState(): boolean {
-  return false;
-}
-
-function getServiceWorkerSupport(): boolean {
-  return typeof navigator !== "undefined" && "serviceWorker" in navigator;
-}
-
 export function PwaProvider({ children }: { children: ReactNode }) {
   const { messages } = useI18n();
-  const serviceWorkerSupported = useSyncExternalStore(
-    subscribeToStaticDeviceState,
-    getServiceWorkerSupport,
-    getServerDeviceState,
-  );
   const [registration, setRegistration] =
     useState<ServiceWorkerRegistration | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [registrationFailed, setRegistrationFailed] = useState(false);
-  const serviceWorkerError =
-    registrationFailed ||
-    (process.env.NODE_ENV === "production" && !serviceWorkerSupported)
-      ? messages.serviceWorkerError
-      : null;
+  const serviceWorkerError = registrationFailed
+    ? messages.serviceWorkerError
+    : null;
 
   useEffect(() => {
     const handleInstallPrompt = (event: Event) => {
@@ -74,14 +54,20 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    let active = true;
     if (!("serviceWorker" in navigator)) {
+      queueMicrotask(() => {
+        if (active) {
+          setRegistrationFailed(true);
+        }
+      });
       return () => {
+        active = false;
         window.removeEventListener("beforeinstallprompt", handleInstallPrompt);
         window.removeEventListener("appinstalled", handleInstalled);
       };
     }
 
-    let active = true;
     void navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
       .then((serviceWorkerRegistration) => {

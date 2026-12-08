@@ -261,7 +261,7 @@ test("TEST-FR-10/INV-04/INV-05: grounded voice chat and independent alert", asyn
   await installSpeechStubs(page);
   await page.goto("/ask");
   await expect(
-    page.getByText("میں صرف آپ کے محفوظ نسخوں کے بارے میں جواب دے سکتا ہوں۔"),
+    page.getByText("آپ کے سوالات اور جوابات یہاں ظاہر ہوں گے۔"),
   ).toBeVisible();
   await seedConfirmedPrescription(page);
   await page.reload();
