@@ -75,4 +75,24 @@ describe("medicine-box verification", () => {
         .expiry_status,
     ).toBe("unreadable");
   });
+
+  it("keeps a date-only expiry valid through the end of that day in Karachi", () => {
+    const justBeforeKarachiMidnight = Date.parse("2026-03-16T18:59:59.999Z");
+    const justAfterKarachiMidnight = Date.parse("2026-03-16T19:00:00.001Z");
+
+    expect(
+      verifyBoxRead(
+        reading({ expiry_date: "2026-03-16" }),
+        medicines,
+        justBeforeKarachiMidnight,
+      ).expiry_status,
+    ).toBe("expiring_soon");
+    expect(
+      verifyBoxRead(
+        reading({ expiry_date: "2026-03-16" }),
+        medicines,
+        justAfterKarachiMidnight,
+      ).expiry_status,
+    ).toBe("expired");
+  });
 });

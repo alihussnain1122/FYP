@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import fc from "fast-check";
+import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   advanceDueAlarm,
@@ -17,6 +18,8 @@ import {
   timestampForKarachiDateTime,
 } from "@/lib/alarms/alarm-time";
 import { MedicationAlarm } from "@/lib/alarms/medication-alarm";
+import { createDatabase } from "@/lib/storage/database";
+import { ProfileRepository } from "@/lib/storage/repositories";
 import type {
   AlarmRecord,
   PrescriptionItemRecord,
@@ -240,6 +243,133 @@ describe("review confirmation validation and INV-01 alarms", () => {
         },
       ),
       { numRuns: 500 },
+    );
+  });
+
+  it("generates anchor-change sequences with zero updates to unconfirmed schedules", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(
+          fc.constantFrom("confirm", "attempt", "edit", "reject", "anchor"),
+          { maxLength: 30 },
+        ),
+        async (actions) => {
+          const factory = new IDBFactory();
+          const databaseName = "rehbar-anchor-property-test";
+          const profiles = new ProfileRepository(factory, databaseName);
+          await profiles.saveSettings({ wake_time: "07:00" });
+          const database = await createDatabase(factory, databaseName);
+          const seed = database.transaction(
+            ["prescription", "prescription_item", "alarm"],
+            "readwrite",
+          );
+          seed.objectStore("prescription").put(makePrescription("draft"));
+          seed
+            .objectStore("prescription_item")
+            .put(makeItem({ user_verified: false }));
+          seed.objectStore("alarm").put(
+            makeAlarm({
+              alarm_time: "07:00",
+              dose_slot: "morning",
+              next_fire_at: "2026-03-16T02:00:00.000Z",
+            }),
+          );
+          await new Promise<void>((resolve, reject) => {
+            seed.oncomplete = () => resolve();
+            seed.onerror = () => reject(seed.error);
+            seed.onabort = () => reject(seed.error);
+          });
+          database.close();
+
+          let confirmed = false;
+          let rejected = false;
+          let currentAlarmTime = "07:00";
+          let nextAlarmTime = "08:00";
+          const now = Date.parse("2026-03-16T01:00:00.000Z");
+          try {
+            for (const action of actions) {
+              if (action === "confirm" && !rejected) {
+                const confirmationDb = await createDatabase(
+                  factory,
+                  databaseName,
+                );
+                const transaction = confirmationDb.transaction(
+                  ["prescription", "prescription_item"],
+                  "readwrite",
+                );
+                transaction
+                  .objectStore("prescription")
+                  .put(makePrescription("confirmed"));
+                transaction
+                  .objectStore("prescription_item")
+                  .put(makeItem({ user_verified: true }));
+                await new Promise<void>((resolve, reject) => {
+                  transaction.oncomplete = () => resolve();
+                  transaction.onerror = () => reject(transaction.error);
+                  transaction.onabort = () => reject(transaction.error);
+                });
+                confirmationDb.close();
+                confirmed = true;
+              }
+              if (action === "reject" && !confirmed) rejected = true;
+              if (action !== "attempt" && action !== "anchor") continue;
+
+              const nextTime = nextAlarmTime;
+              if (confirmed && !rejected) {
+                await profiles.saveSettingsAndRecomputeConfirmedAlarms(
+                  { wake_time: nextTime },
+                  [
+                    {
+                      alarm_id: "alarm-1",
+                      expected_alarm_time: currentAlarmTime,
+                      alarm_time: nextTime,
+                    },
+                  ],
+                  now,
+                );
+                currentAlarmTime = nextTime;
+                nextAlarmTime = nextTime === "07:00" ? "08:00" : "07:00";
+              } else {
+                await expect(
+                  profiles.saveSettingsAndRecomputeConfirmedAlarms(
+                    { wake_time: nextTime },
+                    [
+                      {
+                        alarm_id: "alarm-1",
+                        expected_alarm_time: currentAlarmTime,
+                        alarm_time: nextTime,
+                      },
+                    ],
+                    now,
+                  ),
+                ).rejects.toThrow(/confirmed prescriptions/);
+                const savedProfile = await profiles.getOrCreate();
+                expect(savedProfile.wake_time).toBe("07:00");
+                const checkDb = await createDatabase(factory, databaseName);
+                const alarmRequest = checkDb
+                  .transaction("alarm", "readonly")
+                  .objectStore("alarm")
+                  .get("alarm-1");
+                const savedAlarm = await new Promise<AlarmRecord>(
+                  (resolve, reject) => {
+                    alarmRequest.onsuccess = () => resolve(alarmRequest.result);
+                    alarmRequest.onerror = () => reject(alarmRequest.error);
+                  },
+                );
+                checkDb.close();
+                expect(savedAlarm.alarm_time).toBe("07:00");
+              }
+            }
+          } finally {
+            const deletion = factory.deleteDatabase(databaseName);
+            await new Promise<void>((resolve, reject) => {
+              deletion.onsuccess = () => resolve();
+              deletion.onerror = () => reject(deletion.error);
+            });
+          }
+        },
+      ),
+      { numRuns: 100 },
     );
   });
 });

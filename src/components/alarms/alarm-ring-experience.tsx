@@ -87,6 +87,7 @@ export function AlarmRingExperience({
           setError(messages.alarmNotRinging);
           return;
         }
+
         setDetails({ alarm, prescription: prescription?.prescription ?? null });
         if (alarm.alarm.box_image_blob) {
           setPhotoUrl(
@@ -266,7 +267,6 @@ export function AlarmRingExperience({
           className="alarm-ring alarm-ring--overlay"
           role="dialog"
           aria-modal="true"
-          dir="rtl"
         >
           {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
           {ringContent}
@@ -277,14 +277,26 @@ export function AlarmRingExperience({
   }
 
   return (
-    <section
-      aria-labelledby="alarm-ring-title"
-      className="alarm-ring"
-      dir="rtl"
-    >
+    <section aria-labelledby="alarm-ring-title" className="alarm-ring">
       {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
       {ringContent}
       {!details && !error ? <p>{messages.processing}</p> : null}
+    </section>
+  );
+}
+
+export function TestAlarmRingExperience() {
+  const router = useRouter();
+  const { messages } = useI18n();
+
+  return (
+    <section aria-labelledby="alarm-ring-title" className="alarm-ring">
+      <h1 id="alarm-ring-title">{messages.alarmRingTitle}</h1>
+      <Pictogram className="alarm-ring__default" name="icon-medicine-default" />
+      <StatusBanner tone="information">{messages.alarmTestLabel}</StatusBanner>
+      <Button onClick={() => router.replace("/alarms")} variant="secondary">
+        {messages.cancel}
+      </Button>
     </section>
   );
 }

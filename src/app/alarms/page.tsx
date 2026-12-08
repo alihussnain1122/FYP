@@ -18,6 +18,7 @@ import { karachiDate } from "@/lib/alarms/alarm-time";
 import { useI18n } from "@/lib/i18n/provider";
 import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
+import { AlarmCheckCard } from "@/components/alarms/alarm-check-card";
 import { formatNumerals } from "@/lib/locale/digits";
 
 export default function AlarmsPage() {
@@ -145,6 +146,7 @@ export default function AlarmsPage() {
     <section aria-labelledby="alarms-title" className="alarms-page">
       <PageHeader title={messages.pageAlarms} titleId="alarms-title" />
       {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
+      <AlarmCheckCard />
       <Card className="alarm-today-count">
         <Pictogram
           className="alarm-today-count__icon"

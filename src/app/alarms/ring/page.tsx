@@ -1,10 +1,14 @@
-import { AlarmRingExperience } from "@/components/alarms/alarm-ring-experience";
+import {
+  AlarmRingExperience,
+  TestAlarmRingExperience,
+} from "@/components/alarms/alarm-ring-experience";
 
 export default async function AlarmRingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ alarmId?: string }>;
+  searchParams: Promise<{ alarmId?: string; test?: string }>;
 }) {
-  const { alarmId } = await searchParams;
+  const { alarmId, test } = await searchParams;
+  if (test === "1") return <TestAlarmRingExperience />;
   return <AlarmRingExperience alarmId={alarmId ?? ""} />;
 }

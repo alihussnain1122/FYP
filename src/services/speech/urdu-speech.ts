@@ -1,6 +1,8 @@
 import {
   createSpeechService,
   getBrowserSpeechEnvironment,
+  waitForSpeechVoices,
+  type SpeechEnvironment,
   type SpeechStage,
 } from "./index";
 
@@ -33,17 +35,18 @@ export async function speakUrduWithRomanFallback(
   text: string,
   rate?: number,
   onStateChange?: (stage: SpeechStage) => void,
+  environment: SpeechEnvironment = getBrowserSpeechEnvironment(),
+  transliterateText = transliterate,
 ): Promise<"urdu" | "roman_urdu" | "unavailable"> {
-  const environment = getBrowserSpeechEnvironment();
   const speech = createSpeechService(environment, onStateChange);
-  const voices = environment.speechSynthesis?.getVoices?.() ?? [];
+  const voices = await waitForSpeechVoices(environment);
   const hasUrduVoice = voices.some((voice) =>
     voice.lang.toLocaleLowerCase("en").startsWith("ur"),
   );
   const hasEnglishVoice = voices.some((voice) =>
     voice.lang.toLocaleLowerCase("en").startsWith("en"),
   );
-  if (voices.length === 0 || hasUrduVoice) {
+  if (hasUrduVoice) {
     try {
       await speech.speak(text, "ur", rate);
       return "urdu";
@@ -51,13 +54,54 @@ export async function speakUrduWithRomanFallback(
       if (!(speechError instanceof Error)) throw speechError;
     }
   }
-  if (voices.length > 0 && !hasUrduVoice && !hasEnglishVoice) {
+  if (!hasEnglishVoice) {
+    onStateChange?.("OutputError");
+    onStateChange?.("DisplayText");
+    onStateChange?.("Idle");
     return "unavailable";
   }
-  const romanUrdu = await transliterate(text);
-  if (!romanUrdu) return "unavailable";
-  await speech.speak(romanUrdu, "en", rate);
-  return "roman_urdu";
+  let romanUrdu: string | null;
+  try {
+    romanUrdu = await transliterateText(text);
+  } catch {
+    onStateChange?.("OutputError");
+    onStateChange?.("DisplayText");
+    onStateChange?.("Idle");
+    return "unavailable";
+  }
+  if (!romanUrdu) {
+    onStateChange?.("OutputError");
+    onStateChange?.("DisplayText");
+    onStateChange?.("Idle");
+    return "unavailable";
+  }
+  try {
+    await speech.speak(romanUrdu, "en", rate);
+    return "roman_urdu";
+  } catch {
+    onStateChange?.("OutputError");
+    onStateChange?.("DisplayText");
+    onStateChange?.("Idle");
+    return "unavailable";
+  }
+}
+
+export async function speakLocalizedText(
+  text: string,
+  language: "ur" | "en",
+  rate?: number,
+  onStateChange?: (stage: SpeechStage) => void,
+  environment: SpeechEnvironment = getBrowserSpeechEnvironment(),
+): Promise<"urdu" | "roman_urdu" | "english" | "unavailable"> {
+  const containsUrduScript =
+    /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(
+      text,
+    );
+  if (language === "ur" || containsUrduScript) {
+    return speakUrduWithRomanFallback(text, rate, onStateChange, environment);
+  }
+  await createSpeechService(environment, onStateChange).speak(text, "en", rate);
+  return "english";
 }
 
 export function clearRomanUrduCacheForTests(): void {

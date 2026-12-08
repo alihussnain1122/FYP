@@ -42,6 +42,7 @@ describe("shared speech service", () => {
           utterance.onend?.();
         },
         cancel: vi.fn(),
+        getVoices: () => [{ name: "Urdu voice", lang: "ur-PK" }],
       },
     };
 

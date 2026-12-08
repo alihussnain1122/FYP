@@ -66,6 +66,7 @@ export interface AlarmRecord {
   item_id: string;
   box_id: string | null;
   alarm_time: string;
+  dose_slot?: "morning" | "noon" | "evening" | "night" | null;
   repeat_days: "daily";
   voice_text_ur: string;
   is_confirmed: true;

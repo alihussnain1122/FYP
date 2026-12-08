@@ -142,6 +142,7 @@ English strings are draft English equivalents of Urdu wireframe copy or guide-de
 | `reviewConfirmError`             | F6 local storage               | New confirmation error; fluent review required.                                               |
 | `alarmCreateTitle`               | FYP-W05/F7                     | New alarm-creation heading; verify against the wireframe.                                     |
 | `alarmPreferencesTitle`          | F7 schedule setup              | New schedule-preferences heading; fluent review required.                                     |
+| `alarmUsingSavedTimes`           | F7 schedule setup              | New notice that saved profile anchors are being used; fluent review required.                 |
 | `alarmWakeTime`                  | FYP-W05/F7                     | Verify the wake-time field wording.                                                           |
 | `alarmBreakfastTime`             | FYP-W05/F7                     | Verify the breakfast slot wording against the figure.                                         |
 | `alarmLunchTime`                 | FYP-W05/F7                     | Verify the lunch slot wording against the figure.                                             |
@@ -248,6 +249,47 @@ English strings are draft English equivalents of Urdu wireframe copy or guide-de
 | `verifyAttachAction`             | F9 alarm attachment            | Verify the photo attachment action is clear.                                                  |
 | `verifyAttached`                 | F9 alarm attachment            | New saved-status message; fluent review required.                                             |
 | `verifyAttachError`              | F9 local storage               | New error message; fluent review required.                                                    |
+| `scanFrameTitle`                 | FYP-W02, PDF p. 96             | Verify the prescription-photo instruction against the wireframe wording.                      |
+| `scanFramePrompt`                | FYP-W02, PDF p. 96             | Confirm framing instruction and natural Urdu phrasing.                                        |
+| `scanClarityNotice`              | FYP-W02, PDF p. 96             | Verify the medicine-name and dose clarity warning.                                            |
+| `reviewExtractedTitle`           | FYP-W03, PDF p. 43             | Verify the extracted-information card heading.                                                |
+| `reviewExtractedSubtitle`        | FYP-W03, PDF p. 43             | Verify the instruction to confirm extracted information.                                      |
+| `reviewMedicineDetails`          | FYP-W03, PDF p. 43             | Verify the medicine-details section heading.                                                  |
+| `reviewInformationNotice`        | FYP-W03, PDF p. 43             | Check that the warning retains the figure's before-continuing meaning.                        |
+| `alarmScheduleIntroTitle`        | FYP-W05, PDF p. 97             | Verify the instruction to check the schedule.                                                 |
+| `alarmScheduleIntro`             | FYP-W05, PDF p. 97             | Verify the supporting line about checking details and times before creating alarms.           |
+| `alarmDailySchedule`             | FYP-W05, PDF p. 97             | Verify the daily-schedule section heading.                                                    |
+| `alarmScheduleCount`             | FYP-W05, PDF p. 97             | Verify pluralization and number formatting for the generated dose-time count.                 |
+| `alarmSlotMorning`               | FYP-W05, PDF p. 97             | Verify the morning slot label.                                                                |
+| `alarmSlotNoon`                  | FYP-W05, PDF p. 97             | Verify `دوپہر` is used for the noon/afternoon slot.                                           |
+| `alarmSlotEvening`               | F7 schedule setup              | New optional slot label; review terminology.                                                  |
+| `alarmSlotNight`                 | FYP-W05, PDF p. 97             | Verify the night slot label.                                                                  |
+| `alarmToggleEnabled`             | FYP-W05, PDF p. 97             | Verify the alarm-enabled toggle label.                                                        |
+| `alarmToggleDescription`         | FYP-W05, PDF p. 97             | Verify that the subtitle clearly requires time confirmation before alarm creation.            |
+| `chatEmpty`                      | FYP-W08, PDF p. 99             | New empty-conversation state; confirm it is clear and not mistaken for an example answer.     |
+| `profileVoiceCheckTitle`         | Profile design gap             | Voice diagnostic card has no dedicated wireframe; fluent review required.                     |
+| `profileVoiceUrduFound`          | Profile design gap             | Verify voice name/language status wording.                                                    |
+| `profileVoiceUrduMissing`        | Profile design gap             | Verify the no-Urdu-voice status and local install instructions.                               |
+| `profileVoiceEnglishFound`       | Profile design gap             | Verify English voice status wording.                                                          |
+| `profileRecognitionUrPk`         | Profile design gap             | Verify Urdu-PK speech-recognition availability wording.                                       |
+| `profileRecognitionEnglish`      | Profile design gap             | Verify English speech-recognition availability wording.                                       |
+| `profileVoiceTest`               | Profile design gap             | Verify the test-voice action label.                                                           |
+| `profileUrduVoiceInstructions`   | Profile design gap             | Verify the device-specific Urdu voice installation heading.                                   |
+| `profileUrduVoiceAndroid`        | Profile design gap             | Confirm Google Speech Services install steps are accurate and clear.                          |
+| `profileUrduVoiceWindows`        | Profile design gap             | Confirm Urdu language and speech pack install steps are accurate and clear.                   |
+| `profileUrduVoiceIos`            | Profile design gap             | Confirm iOS Settings, Accessibility, and Spoken Content navigation labels.                    |
+| `alarmCheckTitle`                | Profile/Alarms design gap      | New alarm-diagnostic card heading; fluent review required.                                    |
+| `alarmCheckSound`                | Profile/Alarms design gap      | Verify the sound-unlocked diagnostic wording.                                                 |
+| `alarmCheckWakeLock`             | Profile/Alarms design gap      | Verify the screen wake-lock support wording.                                                  |
+| `alarmCheckNext`                 | Profile/Alarms design gap      | Verify the next scheduled alarm status wording.                                               |
+| `alarmTestAction`                | Profile/Alarms design gap      | Verify the test alarm action and its ten-second delay.                                        |
+| `alarmTestLabel`                 | Profile/Alarms design gap      | Verify the test-only and no-record disclaimer.                                                |
+| `profileScheduleAnchorNotice`    | Profile design gap / F7        | Confirm that these times are calculation anchors and do not create alarms themselves.         |
+| `profileTimeRecalcTitle`         | Profile design gap / F1        | Verify the confirmation title for changing confirmed alarm times.                             |
+| `profileTimeRecalcDescription`   | Profile design gap / F1        | Verify the copy clearly limits recomputation to existing confirmed-schedule alarms.           |
+| `profileTimeRecalcEntry`         | Profile design gap / F1        | Check medicine/time interpolation and Urdu reading order.                                     |
+| `profileTimeRecalcError`         | Profile design gap / F1        | Verify failure wording does not imply a successful save.                                      |
+| `alarmBackgroundLimit`           | F8 / EXC-02                    | Verify that closed/suspended-browser alarm limitations are stated plainly.                    |
 
 ### Red-flag phrase review
 

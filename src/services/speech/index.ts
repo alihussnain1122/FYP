@@ -34,12 +34,15 @@ export interface SpeechUtteranceLike {
   text: string;
   lang: string;
   rate: number;
+  voice?: SpeechVoiceLike | null;
   onend: (() => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
 }
 
 export interface SpeechVoiceLike {
+  name: string;
   lang: string;
+  default?: boolean;
 }
 
 export interface SpeechEnvironment {
@@ -50,6 +53,7 @@ export interface SpeechEnvironment {
     speak(utterance: SpeechUtteranceLike): void;
     cancel(): void;
     getVoices?(): SpeechVoiceLike[];
+    onvoiceschanged?: (() => void) | null;
   };
 }
 
@@ -184,7 +188,26 @@ export function createSpeechService(
       }
 
       const utterance = new SpeechSynthesisUtterance(text);
+      const voices = speechSynthesis.getVoices?.() ?? [];
+      const voice =
+        language === "ur"
+          ? (voices.find(
+              (candidate) => candidate.lang.toLocaleLowerCase("en") === "ur-pk",
+            ) ??
+            voices.find((candidate) =>
+              candidate.lang.toLocaleLowerCase("en").startsWith("ur"),
+            ))
+          : voices.find((candidate) =>
+              candidate.lang.toLocaleLowerCase("en").startsWith("en"),
+            );
+      if (language === "ur" && !voice) {
+        setStage("OutputError");
+        setStage("DisplayText");
+        setStage("Idle");
+        return Promise.reject(new SpeechUnavailableError("synthesis"));
+      }
       utterance.lang = language === "ur" ? "ur-PK" : "en";
+      utterance.voice = voice ?? null;
       utterance.rate = rate;
       setStage("TextToSpeech");
 
@@ -230,17 +253,56 @@ export function getBrowserSpeechEnvironment(): SpeechEnvironment {
     SpeechSynthesisUtterance?: new (text: string) => SpeechUtteranceLike;
   };
   const synthesis = window.speechSynthesis;
+  const browserUtterance = browser.SpeechSynthesisUtterance;
   return {
     SpeechRecognition: browser.SpeechRecognition,
     webkitSpeechRecognition: browser.webkitSpeechRecognition,
-    SpeechSynthesisUtterance: browser.SpeechSynthesisUtterance,
+    SpeechSynthesisUtterance: browserUtterance,
     speechSynthesis: synthesis
       ? {
           speak: (utterance) =>
             synthesis.speak(utterance as SpeechSynthesisUtterance),
           cancel: () => synthesis.cancel(),
           getVoices: () => synthesis.getVoices(),
+          get onvoiceschanged() {
+            return synthesis.onvoiceschanged
+              ? () => {
+                  synthesis.dispatchEvent(new Event("voiceschanged"));
+                }
+              : null;
+          },
+          set onvoiceschanged(listener) {
+            synthesis.onvoiceschanged = listener ? () => listener() : null;
+          },
         }
       : undefined,
   };
+}
+
+export async function waitForSpeechVoices(
+  environment: SpeechEnvironment,
+  timeoutMs = 1000,
+): Promise<SpeechVoiceLike[]> {
+  const synthesis = environment.speechSynthesis;
+  const current = synthesis?.getVoices?.() ?? [];
+  if (current.length > 0 || !synthesis || timeoutMs <= 0) return current;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const previousHandler = synthesis.onvoiceschanged;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      synthesis.onvoiceschanged = previousHandler ?? null;
+      resolve();
+    };
+    timer = setTimeout(finish, timeoutMs);
+    synthesis.onvoiceschanged = () => {
+      previousHandler?.();
+      finish();
+    };
+  });
+  return synthesis.getVoices?.() ?? [];
 }
