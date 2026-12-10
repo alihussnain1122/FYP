@@ -39,6 +39,11 @@ jobs:
       - name: Run unit and component tests
         run: npm test
 
+      - name: Validate medical seed data and safe pending-data behavior
+        run: |
+          npm run check:medical-seeds
+          node scripts/check-seed-build-policy.mjs
+
       - name: Audit dependencies
         run: npm run audit
 
@@ -53,6 +58,12 @@ jobs:
 
       - name: Build production app
         run: npm run build
+
+      - name: Scan client assets for server credential names
+        run: npm run check:client-secrets
+
+      - name: Run production service-worker and alarm tests
+        run: npm run test:e2e:production-pwa
 
       - name: Check test fixtures are excluded from production output
         run: npm run check:production-fixtures

@@ -55,10 +55,14 @@
 
 html {
   min-width: 320px;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: "Noto Naskh Arabic", "Noto Sans", sans-serif;
@@ -279,7 +283,7 @@ html[dir="ltr"] .page-header__back .pictogram {
   font-size: 0.82rem;
   font-weight: 400;
   line-height: 1.3;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .bottom-navigation__item.is-current {
@@ -314,6 +318,8 @@ html[dir="ltr"] .page-header__back .pictogram {
 }
 .button {
   display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
   min-height: 3rem;
   align-items: center;
   justify-content: center;
@@ -324,6 +330,7 @@ html[dir="ltr"] .page-header__back .pictogram {
   cursor: pointer;
   font-weight: 700;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   transition:
     background-color var(--motion-fast),
     color var(--motion-fast),
@@ -406,6 +413,30 @@ html[dir="ltr"] .page-header__back .pictogram {
     border-color var(--motion-fast);
 }
 
+@media (max-height: 44rem) {
+  .home-page {
+    gap: var(--space-1);
+  }
+
+  .home-page .page-header {
+    min-height: 2.75rem;
+    margin-block-end: var(--space-2);
+  }
+
+  .home-description {
+    font-size: 1rem;
+  }
+
+  .tile {
+    min-height: 4.5rem;
+    padding: var(--space-2);
+  }
+
+  .home-upcoming-card {
+    padding: var(--space-2);
+  }
+}
+
 .tile:hover {
   transform: translateY(-2px);
   border-color: var(--color-brand);
@@ -476,6 +507,9 @@ html[dir="ltr"] .page-header__back .pictogram {
 
 .card,
 .warning-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-large);
@@ -539,6 +573,7 @@ textarea.field__control {
 
 .segmented-control__option {
   min-height: 2.75rem;
+  min-width: 0;
   flex: 1;
   padding-inline: var(--space-2);
   border: 0;
@@ -555,12 +590,37 @@ textarea.field__control {
 
 .status-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border: 1px solid currentColor;
   border-radius: var(--radius-medium);
   line-height: 1.5;
+}
+
+.status-banner > span {
+  flex: 1 1 12rem;
+}
+
+.status-banner .spoken-message {
+  flex: 0 0 auto;
+}
+
+.spoken-message {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spoken-message__button {
+  min-height: 3rem;
+  padding-inline: var(--space-2);
+}
+
+.spoken-message__error {
+  color: var(--color-danger);
 }
 
 .status-banner--information {

@@ -1,14 +1,18 @@
-# API Boundary
+# API
 
-This document records the source-defined route boundary only. No API route is implemented in Phase 0. Route contracts must be validated against `docs/AGENT_GUIDE.md` Section 8 and design document Table 4.1 before implementation.
+The route contracts are implemented under `src/app/api/`. OpenAPI source is [openapi.yaml](./openapi.yaml). Routes do not persist or log request/response bodies; user records stay in browser storage. Provider keys are server-side. The current custom provider is an unconfigured stub, not a network client.
 
-| Route                | Source interface  | Source-defined purpose                                                                            |
-| -------------------- | ----------------- | ------------------------------------------------------------------------------------------------- |
-| `POST /api/extract`  | INT-01            | Receive a prescription image; stream progress and return a voted structured result with warnings. |
-| `POST /api/safety`   | INT-02            | Receive a medicine list and return per-medicine warnings.                                         |
-| `POST /api/verify`   | INT-03            | Receive a box image and saved medicines; return match and expiry results.                         |
-| `POST /api/chat`     | INT-04            | Receive a question and context; return an answer and red-flag indicator.                          |
-| `POST /api/translit` | INT-05            | Receive Urdu text and return Roman Urdu for speech.                                               |
-| `GET /api/health`    | Guide Section 8.1 | Report route reachability without exposing provider details.                                      |
+| Route                | Request / response                                                                    | Limits and behavior                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`    | `{ reachable: boolean }`                                                              | `reachable` is true in mock mode only.                                                                                                                          |
+| `POST /api/extract`  | Multipart image; `text/event-stream` progress/result/error                            | SSE extraction; bounded request, rate limit, timeout/retry behavior; only explicit user action submits the image.                                               |
+| `POST /api/safety`   | JSON `{ medicines: [...] }`; deterministic safety result                              | At most 100 records and 64 KiB body; pending/unreviewed datasets return `not_checked`.                                                                          |
+| `POST /api/verify`   | Multipart `image` and JSON-string `medicines` containing only item ID, name, strength | 8 MiB image limit; validates media signature; results include typed match/expiry status and `box_id`.                                                           |
+| `POST /api/chat`     | JSON `{ question, language, medicines }`                                              | 16 KiB body, at most 50 context items; minimizes context, deterministic red-flag handling, and fixed fallback unless answer references valid supplied item IDs. |
+| `POST /api/translit` | JSON `{ text }`; JSON `{ romanUrdu }`                                                 | At most 500 characters / 2 KiB body; uses provider boundary for Roman Urdu fallback.                                                                            |
 
-The browser must not receive provider API keys. Only the approved provider interfaces, mock and custom-provider stub may be used; no model or OCR service is integrated. INT-07 is indexed but constrained by the explicit no-OCR-integration decision. Data retention, validation, size limits, timeouts, rate limiting, error mapping and SSE behavior must follow the guide and be added to traceability before route implementation.
+JSON errors use `{ "error": { "code": "..." } }` with route-appropriate status and `Retry-After` on rate limiting. No route accepts authentication/session data from the client. Never submit health information to unrelated endpoints.
+
+## Rate limiting
+
+The `RateLimiter` interface currently selects process-local `InMemoryRateLimiter`. On serverless platforms counters are not shared across instances; it is best effort only. See `docs/DECISIONS.md` PH5-02.

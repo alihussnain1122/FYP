@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
+import {
+  Children,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Pictogram, type PictogramName } from "../pictograms/sprite";
+import { SpokenMessage } from "./spoken-message";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "icon";
 
@@ -101,10 +109,12 @@ export function Toggle({
   checked,
   label,
   onChange,
+  disabled = false,
 }: {
   checked: boolean;
   label: string;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="toggle">
@@ -112,6 +122,7 @@ export function Toggle({
       <input
         checked={checked}
         onChange={(event) => onChange(event.currentTarget.checked)}
+        disabled={disabled}
         type="checkbox"
       />
       <span aria-hidden="true" className="toggle__track" />
@@ -202,10 +213,19 @@ export function SegmentedControl({
 export function StatusBanner({
   children,
   tone,
+  speakable = tone === "danger",
 }: {
   children: ReactNode;
   tone: "information" | "caution" | "danger";
+  speakable?: boolean;
 }) {
+  const spokenText = Children.toArray(children)
+    .filter(
+      (child): child is string | number =>
+        typeof child === "string" || typeof child === "number",
+    )
+    .join(" ");
+
   return (
     <div
       className={`status-banner status-banner--${tone}`}
@@ -216,6 +236,7 @@ export function StatusBanner({
         name={tone === "information" ? "icon-check" : "icon-emergency"}
       />
       <span>{children}</span>
+      {speakable && spokenText ? <SpokenMessage message={spokenText} /> : null}
     </div>
   );
 }
@@ -368,6 +389,7 @@ export function EmptyState({
     <div className="empty-state">
       <Pictogram className="empty-state__icon" name={icon} />
       <p className="empty-state__title">{title}</p>
+      <SpokenMessage message={title} />
       {description ? (
         <p className="empty-state__description">{description}</p>
       ) : null}

@@ -19,6 +19,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import { AlarmCheckCard } from "@/components/alarms/alarm-check-card";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import { formatNumerals } from "@/lib/locale/digits";
 
 export default function AlarmsPage() {
@@ -36,6 +37,8 @@ export default function AlarmsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTime, setEditTime] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [today, setToday] = useState(() => karachiDate(Date.now()));
 
   const load = useCallback(async () => {
@@ -79,12 +82,32 @@ export default function AlarmsPage() {
         if (active) applyLoadedData(data);
       })
       .catch(() => {
-        if (active) setError(messages.alarmCreateError);
+        if (active) {
+          setError(messages.alarmLoadError);
+          setLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [applyLoadedData, load, messages.alarmCreateError]);
+  }, [applyLoadedData, load, messages.alarmLoadError]);
+
+  const retryLoading = async () => {
+    setLoading(true);
+    setError(null);
+    setLoadFailed(false);
+    try {
+      applyLoadedData(await load());
+    } catch {
+      setError(messages.alarmLoadError);
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const toggleAlarm = useCallback(
     async (row: AlarmWithItem, active: boolean) => {
@@ -142,11 +165,38 @@ export default function AlarmsPage() {
       alarm.is_active && alarm.start_date <= today && alarm.end_date >= today,
   ).length;
 
+  if (loading) {
+    return (
+      <section aria-labelledby="alarms-title">
+        <PageHeader title={messages.pageAlarms} titleId="alarms-title" />
+        <p aria-live="polite">{messages.loading}</p>
+        <SpokenMessage message={messages.loading} />
+      </section>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <section aria-labelledby="alarms-title">
+        <PageHeader title={messages.pageAlarms} titleId="alarms-title" />
+        <StatusBanner speakable tone="danger">
+          {error ?? messages.alarmLoadError}
+        </StatusBanner>
+        <Button onClick={() => void retryLoading()} variant="secondary">
+          {messages.retry}
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="alarms-title" className="alarms-page">
       <PageHeader title={messages.pageAlarms} titleId="alarms-title" />
-      {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
-      <AlarmCheckCard />
+      {error ? (
+        <StatusBanner speakable tone="caution">
+          {error}
+        </StatusBanner>
+      ) : null}
       <Card className="alarm-today-count">
         <Pictogram
           className="alarm-today-count__icon"
@@ -158,30 +208,6 @@ export default function AlarmsPage() {
           {formatNumerals(activeToday, profile?.numeral_style ?? "western")}
         </strong>
       </Card>
-
-      {permission !== "granted" ? (
-        <Card className="alarm-notification-reminder">
-          <p>
-            {permission === "unsupported"
-              ? messages.alarmNotificationsUnsupported
-              : messages.alarmNotificationReminder}
-          </p>
-          <p>{messages.alarmBackgroundLimit}</p>
-          {permission !== "unsupported" ? (
-            <Button
-              disabled={permission === "denied"}
-              onClick={() => void requestNotifications()}
-              variant="secondary"
-            >
-              {messages.alarmEnableNotifications}
-            </Button>
-          ) : null}
-        </Card>
-      ) : (
-        <StatusBanner tone="information">
-          {messages.alarmNotificationsEnabled}
-        </StatusBanner>
-      )}
 
       {alarms.length > 0 ? (
         <div className="alarm-list" aria-label={messages.pageAlarms}>
@@ -212,7 +238,7 @@ export default function AlarmsPage() {
                   <time>{row.alarm.alarm_time}</time>
                 </div>
                 {safetyStatuses[row.alarm.prescription_id] === "not_checked" ? (
-                  <StatusBanner tone="caution">
+                  <StatusBanner speakable tone="caution">
                     {messages.alarmSafetyNotChecked}
                   </StatusBanner>
                 ) : null}
@@ -287,7 +313,7 @@ export default function AlarmsPage() {
                     .join("، ")}
                 </h3>
                 {prescription.safety_status === "not_checked" ? (
-                  <StatusBanner tone="caution">
+                  <StatusBanner speakable tone="caution">
                     {messages.alarmSafetyNotChecked}
                   </StatusBanner>
                 ) : null}
@@ -302,6 +328,37 @@ export default function AlarmsPage() {
           </div>
         )}
       </section>
+      {permission !== "granted" ? (
+        <Card className="alarm-notification-reminder">
+          <p>
+            {permission === "unsupported"
+              ? messages.alarmNotificationsUnsupported
+              : messages.alarmNotificationReminder}
+          </p>
+          <SpokenMessage
+            message={
+              permission === "unsupported"
+                ? messages.alarmNotificationsUnsupported
+                : messages.alarmNotificationReminder
+            }
+          />
+          <p>{messages.alarmBackgroundLimit}</p>
+          {permission !== "unsupported" ? (
+            <Button
+              disabled={permission === "denied"}
+              onClick={() => void requestNotifications()}
+              variant="secondary"
+            >
+              {messages.alarmEnableNotifications}
+            </Button>
+          ) : null}
+        </Card>
+      ) : (
+        <StatusBanner tone="information">
+          {messages.alarmNotificationsEnabled}
+        </StatusBanner>
+      )}
+      <AlarmCheckCard />
     </section>
   );
 }

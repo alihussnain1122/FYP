@@ -78,7 +78,7 @@ async function main() {
     return;
   }
 
-  console.log(`Emoji check passed for ${files.length} text files.`);
+  console.log(`TEST-INV-09-EMOJI passed for ${files.length} text files.`);
 }
 
 if (

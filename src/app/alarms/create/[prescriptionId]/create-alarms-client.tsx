@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pictogram } from "@/components/pictograms/sprite";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import {
   Button,
   Card,
@@ -346,6 +347,8 @@ export function CreateAlarmsClient({
           title={messages.alarmCreateTitle}
           titleId="create-alarms-title"
         />
+        <p aria-live="polite">{messages.loading}</p>
+        <SpokenMessage message={messages.loading} />
       </section>
     );
   }
@@ -361,7 +364,11 @@ export function CreateAlarmsClient({
         title={messages.alarmCreateTitle}
         titleId="create-alarms-title"
       />
-      {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
+      {error ? (
+        <StatusBanner speakable tone="caution">
+          {error}
+        </StatusBanner>
+      ) : null}
       {created ? (
         <StatusBanner tone="information">{messages.alarmCreated}</StatusBanner>
       ) : null}

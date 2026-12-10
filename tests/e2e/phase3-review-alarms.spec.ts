@@ -97,6 +97,8 @@ async function seedConfirmedAlarm(
   page: Page,
   nextFireAt: string,
 ): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByRole("main")).toBeVisible();
   const prescription: PrescriptionRecord = {
     prescription_id: "phase41-resume-prescription",
     user_id: "local-user",
@@ -350,6 +352,7 @@ test("TEST-FR-04/06/07/08/12, TEST-FR-08-PROD-SCHEDULER: create and respond to a
       "حفاظتی جانچ نہیں ہو سکی کیونکہ تصدیق شدہ طبی معلومات دستیاب نہیں ہیں",
     ),
   ).toBeVisible();
+  await page.getByRole("button", { name: "تفصیلات میں ترمیم کریں" }).click();
 
   if (testInfo.project.name === "chromium-desktop") {
     const screenshots = [
@@ -362,6 +365,7 @@ test("TEST-FR-04/06/07/08/12, TEST-FR-08-PROD-SCHEDULER: create and respond to a
         width: screenshot.width,
         height: screenshot.height,
       });
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expect(
         page.getByRole("heading", { name: "نسخے کی تفصیلات" }),
       ).toBeInViewport();
@@ -380,6 +384,7 @@ test("TEST-FR-04/06/07/08/12, TEST-FR-08-PROD-SCHEDULER: create and respond to a
   await page.getByRole("button", { name: "معلومات سنیں" }).click();
   await page.clock.runFor(5_000);
   await page.getByLabel("میں نے اس خانے کی تصدیق کر لی ہے").check();
+  await page.getByRole("button", { name: "ترمیم مکمل کریں" }).click();
   await page.getByRole("button", { name: "میں نے انتباہ سن لیا ہے" }).click();
   await page
     .getByRole("button", { name: "میں نے حفاظتی اطلاع سن لی ہے" })
@@ -545,6 +550,7 @@ test("TEST-FR-04-VOICE: voice field edits stale the safety result", async ({
     page.getByRole("heading", { name: "نسخے کی تفصیلات" }),
   ).toBeVisible();
 
+  await page.getByRole("button", { name: "تفصیلات میں ترمیم کریں" }).click();
   await page
     .getByRole("button", { name: "آواز سے ترمیم کریں" })
     .first()

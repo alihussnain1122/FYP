@@ -6,6 +6,7 @@ import { Card, EmptyState, PageHeader, StatusBanner } from "@/components/ui";
 import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import { useI18n } from "@/lib/i18n/provider";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 
 function formatCapturedAt(value: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", {
@@ -61,9 +62,10 @@ export function PrescriptionDetailClient({
         titleId="prescription-detail-title"
       />
       {loading ? (
-        <p aria-live="polite" className="prescription-loading">
-          {messages.prescriptionLoading}
-        </p>
+        <div aria-live="polite" className="prescription-loading">
+          <p>{messages.loading}</p>
+          <SpokenMessage message={messages.loading} />
+        </div>
       ) : error ? (
         <StatusBanner tone="danger">{error}</StatusBanner>
       ) : record ? (
@@ -75,7 +77,7 @@ export function PrescriptionDetailClient({
             </p>
             <p>{messages.prescriptionStatusSaved}</p>
             {record.prescription.safety_status === "not_checked" ? (
-              <StatusBanner tone="caution">
+              <StatusBanner speakable tone="caution">
                 {messages.prescriptionSafetyNotChecked}
               </StatusBanner>
             ) : null}

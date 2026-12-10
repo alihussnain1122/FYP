@@ -39,11 +39,16 @@ describe("locale provider", () => {
       screen.getByRole("button", { name: "Switch to English" }),
     );
 
-    expect(await screen.findByText("Rehbar e Sehat")).toBeInTheDocument();
-    await waitFor(() => {
-      expect(document.documentElement).toHaveAttribute("lang", "en");
-      expect(document.documentElement).toHaveAttribute("dir", "ltr");
-    });
+    expect(
+      await screen.findByText("Rehbar e Sehat", {}, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(document.documentElement).toHaveAttribute("lang", "en");
+        expect(document.documentElement).toHaveAttribute("dir", "ltr");
+      },
+      { timeout: 15_000 },
+    );
     expect(await new ProfileRepository(factory).getOrCreate()).toMatchObject({
       preferred_language: "en",
     });

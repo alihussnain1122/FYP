@@ -1,4 +1,7 @@
 {
   "status": "pending_clinical_review",
+  "source": "No entries; owner must provide cited source data before review.",
+  "reviewed_by": null,
+  "reviewed_on": null,
   "entries": []
 }

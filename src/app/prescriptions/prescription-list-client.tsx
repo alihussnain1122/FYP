@@ -15,6 +15,7 @@ import type { PrescriptionAggregate } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatNumerals } from "@/lib/locale/digits";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 
 function formatCapturedAt(value: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", {
@@ -31,6 +32,7 @@ export function PrescriptionListClient() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -46,7 +48,10 @@ export function PrescriptionListClient() {
         if (active) setPrescriptions(records);
       })
       .catch(() => {
-        if (active) setError(messages.prescriptionStorageError);
+        if (active) {
+          setError(messages.prescriptionStorageError);
+          setLoadFailed(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -81,6 +86,20 @@ export function PrescriptionListClient() {
         return searchableText.includes(normalizedQuery);
       });
   }, [prescriptions, query]);
+
+  const retryLoading = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setLoadFailed(false);
+    try {
+      setPrescriptions(await loadPrescriptions());
+    } catch {
+      setError(messages.prescriptionStorageError);
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [loadPrescriptions, messages.prescriptionStorageError]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget || deleting) return;
@@ -119,11 +138,23 @@ export function PrescriptionListClient() {
         value={query}
       />
 
-      {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
+      {error && !loadFailed ? (
+        <StatusBanner tone="danger">{error}</StatusBanner>
+      ) : null}
       {loading ? (
-        <p aria-live="polite" className="prescription-loading">
-          {messages.prescriptionLoading}
-        </p>
+        <div aria-live="polite" className="prescription-loading">
+          <p>{messages.loading}</p>
+          <SpokenMessage message={messages.loading} />
+        </div>
+      ) : loadFailed ? (
+        <Card className="prescription-list__empty">
+          <StatusBanner tone="danger">
+            {error ?? messages.prescriptionStorageError}
+          </StatusBanner>
+          <Button onClick={() => void retryLoading()} variant="secondary">
+            {messages.retry}
+          </Button>
+        </Card>
       ) : prescriptions.length === 0 ? (
         <Card className="prescription-list__empty">
           <EmptyState
@@ -180,7 +211,7 @@ export function PrescriptionListClient() {
                       .join("، ")}
                   </p>
                   {record.prescription.safety_status === "not_checked" ? (
-                    <StatusBanner tone="caution">
+                    <StatusBanner speakable tone="caution">
                       {messages.prescriptionSafetyNotChecked}
                     </StatusBanner>
                   ) : null}

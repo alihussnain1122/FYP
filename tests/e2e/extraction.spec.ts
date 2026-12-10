@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 function syntheticPdf(): Buffer {
   const content = "BT /F1 26 Tf 72 700 Td (Synthetic local PDF page) Tj ET\n";
   const objects = [
@@ -69,6 +71,65 @@ async function syntheticClearJpeg(
   });
   return Buffer.from(dataUrl.split(",")[1], "base64");
 }
+
+test("TEST-NETWORK-01: mock extraction sends requests only to this origin", async ({
+  page,
+}) => {
+  const requestedOrigins = new Set<string>();
+  page.on("request", (request) => {
+    requestedOrigins.add(new URL(request.url()).origin);
+  });
+  await page.goto("/");
+  await page.goto("/scan", { waitUntil: "domcontentloaded" });
+  await page.getByLabel("گیلری سے تصویر منتخب کریں").setInputFiles({
+    name: "synthetic.jpg",
+    mimeType: "image/jpeg",
+    buffer: await syntheticClearJpeg(page),
+  });
+  await expect(
+    page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "معلومات نکالنا شروع کریں" }).click();
+  await expect(page.locator("main .status-banner--danger")).toContainText(
+    "دوا کی کوئی معلومات نہیں ملیں",
+    { timeout: 20_000 },
+  );
+
+  const ownOrigin = new URL(page.url()).origin;
+  expect([...requestedOrigins].length).toBeGreaterThan(0);
+  expect([...requestedOrigins].every((origin) => origin === ownOrigin)).toBe(
+    true,
+  );
+});
+
+test("TEST-FR-02-OFFLINE: extraction announces the internet requirement", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/scan");
+  await expect(
+    page.locator('input[aria-label="گیلری سے تصویر منتخب کریں"]'),
+  ).toBeEnabled({ timeout: 15_000 });
+  await page.getByLabel("گیلری سے تصویر منتخب کریں").setInputFiles({
+    name: "synthetic.jpg",
+    mimeType: "image/jpeg",
+    buffer: await syntheticClearJpeg(page),
+  });
+  const startExtraction = page.getByRole("button", {
+    name: "معلومات نکالنا شروع کریں",
+  });
+  await expect(startExtraction).toBeEnabled({ timeout: 15_000 });
+  await context.setOffline(true);
+  await startExtraction.click();
+  await expect(
+    page.getByText("اس مرحلے کے لیے انٹرنیٹ درکار ہے۔").first(),
+  ).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(
+    page.locator("main .status-banner--danger").getByRole("button"),
+  ).toBeVisible();
+});
 
 test("the scan screen passes axe checks", async ({ page }) => {
   await page.goto("/scan");

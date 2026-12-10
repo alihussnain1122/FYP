@@ -1,0 +1,187 @@
+openapi: 3.1.0
+info:
+  title: Rehbar e Sehat API
+  version: 0.5.0
+  description: >
+    Source-aligned route contracts. Routes process health data for the current
+    request only and do not persist request or response bodies.
+servers:
+  - url: /
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Reachability; true only when mock mode is configured.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reachable]
+                properties:
+                  reachable: { type: boolean }
+  /api/safety:
+    post:
+      operationId: checkPrescriptionSafety
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [medicines]
+              properties:
+                medicines:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      [
+                        brand_name,
+                        salt,
+                        strength,
+                        quantity,
+                        frequency,
+                        food_timing,
+                        duration_days,
+                        confidence,
+                        field_confidence,
+                      ]
+                    properties:
+                      brand_name: { type: [string, "null"] }
+                      salt: { type: [string, "null"] }
+                      strength: { type: [string, "null"] }
+                      quantity: { type: [string, "null"] }
+                      frequency: { type: [string, "null"] }
+                      food_timing: { enum: [before, after, with, null] }
+                      duration_days: { type: [integer, "null"] }
+                      confidence: { enum: [high, low] }
+                      field_confidence: { type: object }
+      responses:
+        "200": { description: Safety result; status is checked or not_checked. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "413": { description: Request body too large. }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/verify:
+    post:
+      operationId: verifyMedicineBox
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, medicines]
+              properties:
+                image: { type: string, format: binary }
+                medicines:
+                  type: string
+                  description: JSON array containing item_id, brand_name, and strength only.
+      responses:
+        "200": { description: Typed match/expiry result and generated box_id. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "413": { description: Request or image too large. }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { description: Invalid provider output. }
+        "503": { description: Provider is not configured. }
+  /api/chat:
+    post:
+      operationId: askGroundedQuestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question, language, medicines]
+              properties:
+                question: { type: string, maxLength: 2000 }
+                language: { enum: [ur, en] }
+                medicines:
+                  type: array
+                  maxItems: 50
+                  description: Minimal saved prescription context.
+                  items: { type: object }
+      responses:
+        "200":
+          {
+            description: Answer,
+            used_item_ids,
+            and red_flag,
+            or fixed fallback.,
+          }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "413": { description: Request body too large. }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { description: Provider is not configured. }
+  /api/translit:
+    post:
+      operationId: transliterateUrdu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "200":
+          description: Roman Urdu output.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [romanUrdu]
+                properties:
+                  romanUrdu: { type: string }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "413": { description: Request body too large. }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { description: Provider is not configured. }
+  /api/extract:
+    post:
+      operationId: extractPrescription
+      description: Multipart prescription extraction streamed as server-sent events.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: binary }
+      responses:
+        "200":
+          description: Progress, result, or typed-error SSE events.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "413": { description: Request body too large. }
+        "429": { $ref: "#/components/responses/RateLimited" }
+components:
+  responses:
+    InvalidRequest:
+      description: Invalid or unsupported request.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string }
+    RateLimited:
+      description: Rate limit exceeded. Retry-After is supplied.
+      headers:
+        Retry-After:
+          schema: { type: string }

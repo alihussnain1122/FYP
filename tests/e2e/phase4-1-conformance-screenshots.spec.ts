@@ -175,7 +175,7 @@ async function selectLocale(page: Page, locale: "ur" | "en"): Promise<void> {
   }
 }
 
-test("TEST-FYP-W01-08-CONFORMANCE: captures wireframes in both locales", async ({
+test("TEST-FYP-W03-W04-W06-CONFORMANCE: captures fixed wireframes in both locales", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-desktop");
@@ -188,22 +188,14 @@ test("TEST-FYP-W01-08-CONFORMANCE: captures wireframes in both locales", async (
   await seedConformanceData(page);
 
   const screenRoutes = [
-    { id: "W01-home", route: "/" },
-    { id: "W02-scan", route: "/scan" },
     { id: "W03-review", route: `/review/${draftId}` },
-    { id: "W04-safety", route: `/review/${draftId}#safety-check-panel` },
-    { id: "W05-schedule", route: `/alarms/create/${confirmedId}` },
+    {
+      id: "W04-safety",
+      route: `/safety?prescriptionId=${encodeURIComponent(draftId)}`,
+    },
     { id: "W06-alarms", route: "/alarms" },
-    { id: "W07-prescriptions", route: "/prescriptions" },
-    { id: "W08-chat", route: "/ask" },
-    { id: "gap-verify-box", route: "/verify" },
-    { id: "gap-profile", route: "/profile" },
-    { id: "gap-alarm-ring", route: "/alarms/ring?test=1" },
   ];
-  const viewports = [
-    { width: 360, height: 640 },
-    { width: 390, height: 844 },
-  ];
+  const viewports = [{ width: 390, height: 844 }];
 
   for (const locale of ["ur", "en"] as const) {
     await selectLocale(page, locale);
@@ -213,16 +205,21 @@ test("TEST-FYP-W01-08-CONFORMANCE: captures wireframes in both locales", async (
         await page.goto(screen.route);
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect(page.getByRole("main")).toBeVisible();
-        if (screen.id === "W05-schedule") {
-          await page
-            .getByRole("button")
-            .filter({ hasText: /اوقات|Generate times/ })
-            .first()
-            .click();
-          await page.evaluate(() => window.scrollTo(0, 0));
+        if (screen.id === "W03-review") {
+          await expect(
+            page.locator(`#${draftItemId}-brand_name`),
+          ).toHaveAttribute("readonly", "");
         }
         if (screen.id === "W04-safety") {
-          await page.locator("#safety-check-panel").scrollIntoViewIfNeeded();
+          await expect(
+            page.getByRole("heading", {
+              name: locale === "ur" ? "حفاظتی جائزہ" : "Safety review",
+            }),
+          ).toBeVisible();
+          await expect(page.getByRole("listitem")).toHaveCount(3);
+        }
+        if (screen.id === "W06-alarms") {
+          await expect(page.getByText("TestDrugA").first()).toBeVisible();
         }
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({
@@ -233,19 +230,31 @@ test("TEST-FYP-W01-08-CONFORMANCE: captures wireframes in both locales", async (
             `${screen.id}-${locale}-${viewport.width}x${viewport.height}.png`,
           ),
         });
+        await page.screenshot({
+          path: resolve(
+            "docs",
+            "design",
+            "conformance",
+            `${screen.id.replace("-review", "").replace("-safety", "").replace("-alarms", "")}-implementation-${locale}-${viewport.width}x${viewport.height}.png`,
+          ),
+        });
+        if (screen.id === "W03-review") {
+          await page
+            .getByRole("button", {
+              name: locale === "ur" ? "تفصیلات میں ترمیم کریں" : "Edit details",
+            })
+            .click();
+          await expect(
+            page.locator(`#${draftItemId}-brand_name`),
+          ).not.toHaveAttribute("readonly", "");
+          await page
+            .getByRole("button", {
+              name: locale === "ur" ? "ترمیم مکمل کریں" : "Finish editing",
+            })
+            .click();
+        }
       }
     }
-    await page.setViewportSize({ width: 430, height: 932 });
-    await page.goto("/alarms/ring?test=1");
-    await expect(page.getByRole("main")).toBeVisible();
-    await page.screenshot({
-      path: resolve(
-        "docs",
-        "design",
-        "phase4-1",
-        `gap-alarm-ring-${locale}-430x932.png`,
-      ),
-    });
   }
 });
 

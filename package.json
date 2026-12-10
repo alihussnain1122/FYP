@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "prebuild": "npm run check:medical-seeds && node scripts/check-seed-build-policy.mjs",
     "lint": "eslint . && node scripts/check-alarm-creation-imports.mjs && node scripts/check-logical-direction.mjs",
     "lint:alarm-gate": "node scripts/check-alarm-creation-imports.mjs",
     "lint:emoji": "node scripts/check-no-emoji.mjs",
@@ -22,6 +23,8 @@
     "analyze:bundle": "node scripts/analyze-bundle.mjs",
     "check:first-route-size": "node scripts/check-first-route-size.mjs",
     "check:production-fixtures": "node scripts/check-production-fixtures.mjs",
+    "check:medical-seeds": "node scripts/validate-medical-seeds.mjs",
+    "check:client-secrets": "node scripts/check-client-secrets.mjs",
     "lighthouse:mobile": "node scripts/run-lighthouse-mobile.mjs",
     "lighthouse:five": "node scripts/run-lighthouse-five.mjs",
     "verify": "npm run lint && npm run lint:emoji && npm run format:check && npm run typecheck && npm run test && npm run build"

@@ -6,12 +6,32 @@ test("TEST-PWA-INITIAL-SSR: production service worker registers and loads offlin
   test.skip(process.env.PLAYWRIGHT_PRODUCTION_PWA !== "1");
   const initialResponse = await page.request.get("/");
   expect(initialResponse.ok()).toBe(true);
+  const headers = initialResponse.headers();
+  const csp = headers["content-security-policy"];
+  const nonce = csp?.match(/script-src[^;]*'nonce-([^']+)'/)?.[1];
+  expect(csp).toBeTruthy();
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("object-src 'none'");
+  expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+  expect(headers["strict-transport-security"]).toContain("max-age=63072000");
+  expect(headers["permissions-policy"]).toContain("camera=(self)");
+  expect(headers["permissions-policy"]).toContain("microphone=(self)");
+  expect(headers["permissions-policy"]).toContain("notifications=(self)");
+  expect(headers["referrer-policy"]).toBe("no-referrer");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["x-frame-options"]).toBe("DENY");
   const initialMarkup = (await initialResponse.text()).replace(
     /<script\b[^>]*>[\s\S]*?<\/script>/gi,
     "",
   );
   expect(initialMarkup).not.toContain("آف لائن سہولت شروع نہیں ہو سکی");
   expect(initialMarkup).not.toContain("Offline support could not be started.");
+  expect(nonce).toBeTruthy();
+  for (const [, attributes] of initialMarkup.matchAll(/<script\b([^>]*)>/gi)) {
+    if (!/\bsrc=/.test(attributes)) {
+      expect(attributes).toContain(`nonce="${nonce}"`);
+    }
+  }
 
   await page.goto("/");
 

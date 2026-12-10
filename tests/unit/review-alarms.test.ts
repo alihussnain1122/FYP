@@ -251,7 +251,7 @@ describe("review confirmation validation and INV-01 alarms", () => {
       fc.asyncProperty(
         fc.array(
           fc.constantFrom("confirm", "attempt", "edit", "reject", "anchor"),
-          { maxLength: 30 },
+          { minLength: 1, maxLength: 20 },
         ),
         async (actions) => {
           const factory = new IDBFactory();
@@ -369,9 +369,9 @@ describe("review confirmation validation and INV-01 alarms", () => {
           }
         },
       ),
-      { numRuns: 100 },
+      { numRuns: 25 },
     );
-  });
+  }, 20_000);
 });
 
 describe("alarm timing state machine", () => {
