@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Medical seed files",
+  "oneOf": [
+    { "$ref": "#/$defs/medicineReference" },
+    { "$ref": "#/$defs/interactionRules" }
+  ],
+  "$defs": {
+    "metadataProperties": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["pending_clinical_review", "reviewed"]
+        },
+        "source": { "type": "string", "minLength": 1 },
+        "reviewed_by": { "type": ["string", "null"] },
+        "reviewed_on": {
+          "type": ["string", "null"],
+          "format": "date"
+        }
+      },
+      "required": ["status", "source", "reviewed_by", "reviewed_on"]
+    },
+    "medicineReference": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["pending_clinical_review", "reviewed"]
+        },
+        "source": { "type": "string", "minLength": 1 },
+        "reviewed_by": { "type": ["string", "null"] },
+        "reviewed_on": { "type": ["string", "null"], "format": "date" },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "brand_name": { "type": "string", "minLength": 1 },
+              "active_ingredient": { "type": "string", "minLength": 1 },
+              "strength": { "type": ["string", "null"] }
+            },
+            "required": ["brand_name", "active_ingredient", "strength"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "source", "reviewed_by", "reviewed_on", "entries"],
+      "additionalProperties": false
+    },
+    "interactionRules": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["pending_clinical_review", "reviewed"]
+        },
+        "source": { "type": "string", "minLength": 1 },
+        "reviewed_by": { "type": ["string", "null"] },
+        "reviewed_on": { "type": ["string", "null"], "format": "date" },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ingredient_a": { "type": "string", "minLength": 1 },
+              "ingredient_b": { "type": "string", "minLength": 1 },
+              "severity": {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
+              },
+              "message_ur": { "type": "string", "minLength": 1 },
+              "message_en": { "type": "string", "minLength": 1 }
+            },
+            "required": [
+              "ingredient_a",
+              "ingredient_b",
+              "severity",
+              "message_ur",
+              "message_en"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["status", "source", "reviewed_by", "reviewed_on", "entries"],
+      "additionalProperties": false
+    }
+  }
+}

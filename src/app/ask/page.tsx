@@ -13,6 +13,7 @@ import { Pictogram } from "@/components/pictograms/sprite";
 import { containsRedFlagPhrase } from "@/lib/chat/red-flag-matcher";
 import { isRecord } from "@/server/extraction/types";
 import { useI18n } from "@/lib/i18n/provider";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import { ChatRepository } from "@/lib/storage/chat-repository";
 import type {
   ChatMessageRecord,
@@ -20,7 +21,15 @@ import type {
 } from "@/lib/storage/health-records";
 import { HealthRepository } from "@/lib/storage/health-repository";
 import type { GroundingContextItem } from "@/server/chat/grounding";
-import type { SpeechStage } from "@/services/speech";
+import {
+  createSpeechService,
+  getBrowserSpeechEnvironment,
+  type SpeechStage,
+} from "@/services/speech";
+import {
+  speakLocalizedText,
+  speakUrduWithRomanFallback,
+} from "@/services/speech/urdu-speech";
 
 interface ChatApiResult {
   answer: string;
@@ -134,8 +143,6 @@ export default function AskPage() {
     async (answer: string) => {
       try {
         if (locale === "ur") {
-          const { speakUrduWithRomanFallback } =
-            await import("@/services/speech/urdu-speech");
           const spoken = await speakUrduWithRomanFallback(
             answer,
             profile?.voice_speed,
@@ -143,8 +150,6 @@ export default function AskPage() {
           );
           if (spoken === "unavailable") setSpeechStage("OutputError");
         } else {
-          const { speakLocalizedText } =
-            await import("@/services/speech/urdu-speech");
           await speakLocalizedText(
             answer,
             "en",
@@ -241,9 +246,8 @@ export default function AskPage() {
     }
     setError(null);
     try {
-      const speech = await import("@/services/speech");
-      const controller = speech.createSpeechService(
-        speech.getBrowserSpeechEnvironment(),
+      const controller = createSpeechService(
+        getBrowserSpeechEnvironment(),
         setSpeechStage,
       );
       speechController.current = controller;
@@ -285,13 +289,20 @@ export default function AskPage() {
   return (
     <section aria-labelledby="chat-title" className="chat-page">
       <PageHeader title={messages.chatTitle} titleId="chat-title" />
-      {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
+      {error ? (
+        <StatusBanner speakable tone="caution">
+          {error}
+        </StatusBanner>
+      ) : null}
       {hasRedFlag ? <EmergencyBanner title={messages.chatEmergency} /> : null}
       <Card className="chat-panel">
         <p>{messages.chatDisclaimer}</p>
         <div aria-live="polite" className="chat-transcript" role="log">
           {!loading && conversation.length === 0 ? (
-            <p className="chat-empty">{messages.chatEmpty}</p>
+            <div className="chat-empty">
+              <p>{messages.chatEmpty}</p>
+              <SpokenMessage message={messages.chatEmpty} />
+            </div>
           ) : null}
           {conversation.map((message) => (
             <article
@@ -312,7 +323,10 @@ export default function AskPage() {
           {busy ? <p aria-live="polite">{stageMessage}</p> : null}
         </div>
         {loading ? (
-          <p aria-live="polite">{messages.prescriptionLoading}</p>
+          <div aria-live="polite">
+            <p>{messages.loading}</p>
+            <SpokenMessage message={messages.loading} />
+          </div>
         ) : null}
         <label className="field" htmlFor="chat-question">
           <span className="field__label">{messages.chatInputLabel}</span>

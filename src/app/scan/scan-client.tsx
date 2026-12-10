@@ -361,8 +361,14 @@ export function ScanClient({ demonstration }: ScanClientProps) {
         if (cameraInput.current) cameraInput.current.value = "";
         if (galleryInput.current) galleryInput.current.value = "";
       }
-    } catch {
-      setError(messages.extractError_internal);
+    } catch (caught) {
+      console.error("Prescription extraction failed.", caught);
+      const offline = !navigator.onLine;
+      const message = offline
+        ? messages.internetNeeded
+        : messages.extractError_internal;
+      setError(message);
+      if (offline) await announce(message);
     } finally {
       setExtracting(false);
     }
@@ -378,7 +384,6 @@ export function ScanClient({ demonstration }: ScanClientProps) {
       {demonstration ? (
         <p className="demonstration-label">Demonstration data</p>
       ) : null}
-      {error ? <StatusBanner tone="caution">{error}</StatusBanner> : null}
       {safetyNotChecked ? (
         <StatusBanner tone="caution">{messages.safetyNotChecked}</StatusBanner>
       ) : null}

@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, PageHeader, StatusBanner } from "@/components/ui";
 import { AlarmRepository } from "@/lib/alarms/alarm-repository";
 import { preprocessCapture } from "@/lib/capture/preprocess";
 import { useI18n } from "@/lib/i18n/provider";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import type {
   MedicineBoxRecord,
   PrescriptionAggregate,
@@ -89,6 +91,7 @@ export default function VerifyPage() {
     Array<{ alarm_id: string; alarm_time: string }>
   >([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -110,7 +113,10 @@ export default function VerifyPage() {
         setHistory(savedHistory);
       })
       .catch(() => {
-        if (active) setError(messages.verifyError);
+        if (active) {
+          setError(messages.verifyError);
+          setLoadFailed(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -252,12 +258,26 @@ export default function VerifyPage() {
     <section aria-labelledby="verify-title" className="verify-page">
       <PageHeader title={messages.verifyTitle} titleId="verify-title" />
       <p className="page-description">{messages.verifyInstructions}</p>
-      {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
+      {error && !loadFailed ? (
+        <StatusBanner tone="danger">{error}</StatusBanner>
+      ) : null}
       {notice ? <StatusBanner tone="information">{notice}</StatusBanner> : null}
       {loading ? (
-        <p aria-live="polite">{messages.prescriptionLoading}</p>
+        <div aria-live="polite">
+          <p>{messages.loading}</p>
+          <SpokenMessage message={messages.loading} />
+        </div>
+      ) : loadFailed ? (
+        <Card>
+          <StatusBanner tone="danger">
+            {error ?? messages.verifyError}
+          </StatusBanner>
+          <Link className="button button--secondary" href="/prescriptions">
+            {messages.prescriptionBack}
+          </Link>
+        </Card>
       ) : prescriptions.length === 0 ? (
-        <StatusBanner tone="caution">
+        <StatusBanner speakable tone="caution">
           {messages.verifyNoPrescription}
         </StatusBanner>
       ) : (

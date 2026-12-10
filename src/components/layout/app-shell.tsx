@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { usePwa } from "@/components/pwa/provider";
 import { Button, BottomNavigation, StatusBanner } from "@/components/ui";
 import { Pictogram } from "@/components/pictograms/sprite";
+import { recordUsabilityScreen } from "@/lib/usability/local-study";
 
 type AlarmRingOverlayComponent = ComponentType<{
   alarmId: string;
@@ -26,6 +27,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     useState<AlarmRingOverlayComponent | null>(null);
   const [alarmSchedulerError, setAlarmSchedulerError] = useState(false);
   const [alarmMissedNotice, setAlarmMissedNotice] = useState(false);
+
+  useEffect(() => {
+    const screen =
+      pathname === "/"
+        ? "home"
+        : pathname.startsWith("/review/")
+          ? "review"
+          : pathname.startsWith("/alarms/create/")
+            ? "schedule"
+            : pathname.startsWith("/alarms")
+              ? "alarms"
+              : pathname.startsWith("/prescriptions")
+                ? "prescriptions"
+                : pathname.startsWith("/scan")
+                  ? "scan"
+                  : pathname.startsWith("/safety")
+                    ? "safety"
+                    : pathname.startsWith("/verify")
+                      ? "verify"
+                      : pathname.startsWith("/ask")
+                        ? "chat"
+                        : pathname.startsWith("/profile")
+                          ? "profile"
+                          : null;
+    if (screen) recordUsabilityScreen(screen);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -125,7 +152,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <StatusBanner tone="danger">{persistenceError}</StatusBanner>
         ) : null}
         {serviceWorkerError ? (
-          <StatusBanner tone="caution">{serviceWorkerError}</StatusBanner>
+          <StatusBanner speakable tone="caution">
+            {serviceWorkerError}
+          </StatusBanner>
         ) : null}
         {updateAvailable ? (
           <div className="update-notice">
@@ -141,12 +170,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <StatusBanner tone="danger">{updateError}</StatusBanner>
         ) : null}
         {alarmSchedulerError ? (
-          <StatusBanner tone="caution">
+          <StatusBanner speakable tone="caution">
             {messages.alarmSchedulerError}
           </StatusBanner>
         ) : null}
         {alarmMissedNotice ? (
-          <StatusBanner tone="caution">{messages.alarmMissed}</StatusBanner>
+          <StatusBanner speakable tone="caution">
+            {messages.alarmMissed}
+          </StatusBanner>
         ) : null}
       </div>
       <main

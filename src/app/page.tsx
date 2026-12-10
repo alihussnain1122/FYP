@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, PageHeader, StatusBanner, Tile } from "@/components/ui";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import { useI18n } from "@/lib/i18n/provider";
 import type { AlarmWithItem } from "@/lib/alarms/alarm-repository";
 
 export default function Home() {
   const { messages } = useI18n();
   const [nextAlarm, setNextAlarm] = useState<AlarmWithItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -37,6 +41,10 @@ export default function Home() {
       })
       .catch((error: unknown) => {
         console.error("Upcoming alarm could not be loaded.", error);
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -59,13 +67,30 @@ export default function Home() {
       </div>
       <Card className="home-upcoming-card">
         <h2>{messages.homeUpcomingTitle}</h2>
-        {nextAlarm ? (
+        {loading ? (
+          <div aria-live="polite">
+            <p>{messages.loading}</p>
+            <SpokenMessage message={messages.loading} />
+          </div>
+        ) : error ? (
+          <>
+            <StatusBanner tone="danger">
+              {messages.alarmSchedulerError}
+            </StatusBanner>
+            <Link className="button button--secondary" href="/alarms">
+              {messages.pageAlarms}
+            </Link>
+          </>
+        ) : nextAlarm ? (
           <p>
             {nextAlarm.item.medicine_name ?? messages.defaultMedicine} -{" "}
             {nextAlarm.alarm.alarm_time}
           </p>
         ) : (
-          <p>{messages.homeNoUpcoming}</p>
+          <div>
+            <p>{messages.homeNoUpcoming}</p>
+            <SpokenMessage message={messages.homeNoUpcoming} />
+          </div>
         )}
       </Card>
       <StatusBanner tone="caution">{messages.homeSafetyReminder}</StatusBanner>

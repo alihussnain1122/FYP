@@ -94,6 +94,50 @@ test("the application shell has no automated accessibility violations", async ({
   expect(violations).toEqual([]);
 });
 
+test("TEST-A11Y-01: an empty-state message can be spoken in Urdu", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class TestUtterance {
+      lang = "";
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: ((event: { error?: string }) => void) | null = null;
+
+      constructor(public text: string) {}
+    }
+
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      configurable: true,
+      value: TestUtterance,
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        getVoices: () => [{ name: "Synthetic Urdu", lang: "ur-PK" }],
+        speak: (utterance: TestUtterance) => {
+          (window as Window & { __spokenMessage?: string }).__spokenMessage =
+            utterance.text;
+          window.setTimeout(() => utterance.onend?.(), 0);
+        },
+        cancel: () => undefined,
+      },
+    });
+  });
+  await page.goto("/prescriptions");
+  await expect(
+    page.getByText("آپ کے محفوظ نسخے یہاں نظر آئیں گے"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "جواب سنیں" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as Window & { __spokenMessage?: string }).__spokenMessage,
+      ),
+    )
+    .toBe("آپ کے محفوظ نسخے یہاں نظر آئیں گے");
+});
+
 test("profile and alarm diagnostics have no automated accessibility violations", async ({
   page,
 }) => {

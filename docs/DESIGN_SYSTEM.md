@@ -33,8 +33,9 @@ Before release, rerun contrast checks against the final palette and test text sc
 - Android uses `beforeinstallprompt`; iOS receives visible Share → Add to Home Screen steps. Updates require an explicit user action.
 - The mobile gallery screenshots in `docs/design/` are review artifacts, not install-prompt screenshots.
 - Verification uses a plain `<img>` only for a local object-URL preview. This keeps the photo on-device and avoids routing the temporary blob through Next Image optimization; the narrowly scoped lint exception is documented at the preview.
-- FYP-W01 to W08 conformance notes and wireframe/screen comparisons are in `docs/design/conformance/`; bilingual viewport screenshots are in `docs/design/phase4-1/`. FYP-W04 is the safety section within the prescription Review route, not a separate route.
+- FYP-W01 to W08 conformance notes and wireframe/screen comparisons are in `docs/design/conformance/`; bilingual viewport screenshots are in `docs/design/phase4-1/`. W04 is implemented as a dedicated `/safety` route; Review links to the local draft's safety result and retains confirmation gates.
 - Profile Voice check reports local browser capabilities without sending device information to a server. Alarm check and its test ring are diagnostic only; the ten-second test does not write an alarm or dose log.
+- Profile usability instrumentation is explicit opt-in, off by default, local-only, and limited to whitelisted screen visits and elapsed time. It does not capture form values, medicine names, images, audio, or chat.
 
 ## Review artifacts and limits
 

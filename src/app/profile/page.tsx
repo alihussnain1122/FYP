@@ -26,6 +26,7 @@ import type {
 } from "@/lib/storage/repositories";
 import { ProfileRepository } from "@/lib/storage/repositories";
 import { formatNumerals } from "@/lib/locale/digits";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 
 const InstallCard = dynamic(
   () =>
@@ -45,6 +46,13 @@ const AlarmCheckCard = dynamic(
   () =>
     import("@/components/alarms/alarm-check-card").then(
       (module) => module.AlarmCheckCard,
+    ),
+  { loading: () => null },
+);
+const UsabilityModeCard = dynamic(
+  () =>
+    import("@/components/profile/usability-mode-card").then(
+      (module) => module.UsabilityModeCard,
     ),
   { loading: () => null },
 );
@@ -246,6 +254,12 @@ export default function ProfilePage() {
   return (
     <section aria-labelledby="profile-title" className="profile-page">
       <PageHeader title={messages.pageProfile} titleId="profile-title" />
+      {!profile ? (
+        <div aria-live="polite">
+          <p>{messages.loading}</p>
+          <SpokenMessage message={messages.loading} />
+        </div>
+      ) : null}
       {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
       {saved ? (
         <StatusBanner tone="information">{messages.toastSaved}</StatusBanner>
@@ -370,6 +384,7 @@ export default function ProfilePage() {
         </Button>
       </Card>
       <InstallCard />
+      <UsabilityModeCard />
       <Card className="profile-information">
         <h2>{messages.profilePrivacyTitle}</h2>
         <p>{messages.profilePrivacyNotice}</p>

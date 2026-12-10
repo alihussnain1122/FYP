@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   PageHeader,
   StatusBanner,
 } from "@/components/ui";
+import { SpokenMessage } from "@/components/ui/spoken-message";
 import { useI18n } from "@/lib/i18n/provider";
 import type {
   PrescriptionAggregate,
@@ -187,6 +189,8 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [listeningField, setListeningField] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -211,6 +215,9 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
       })
       .catch(() => {
         if (active) setError(messages.reviewStorageError);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -493,8 +500,20 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
   if (!aggregate) {
     return (
       <section aria-labelledby="review-title">
-        <PageHeader title={messages.reviewTitle} titleId="review-title" />
-        {error ? <StatusBanner tone="danger">{error}</StatusBanner> : null}
+        <PageHeader
+          backHref="/scan"
+          backLabel={messages.scanTitle}
+          title={messages.reviewTitle}
+          titleId="review-title"
+        />
+        {loading ? (
+          <div aria-live="polite">
+            <p>{messages.loading}</p>
+            <SpokenMessage message={messages.loading} />
+          </div>
+        ) : error ? (
+          <StatusBanner tone="danger">{error}</StatusBanner>
+        ) : null}
       </section>
     );
   }
@@ -539,7 +558,7 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
 
       {safetyStatus === "stale" ? (
         <div className="review-safety-stale">
-          <StatusBanner tone="caution">
+          <StatusBanner speakable tone="caution">
             {messages.reviewSafetyStale}
           </StatusBanner>
           <Button
@@ -550,6 +569,22 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
             {saving ? messages.processing : messages.reviewRecheckSafety}
           </Button>
         </div>
+      ) : null}
+      {safetyStatus !== "stale" ? (
+        <Card className="review-safety-summary">
+          <h2>{messages.reviewSafetyStageTitle}</h2>
+          <p>
+            {safetyStatus === "checked"
+              ? messages.reviewSafetyChecked
+              : messages.safetyNotChecked}
+          </p>
+          <Link
+            className="button button--secondary"
+            href={`/safety?prescriptionId=${encodeURIComponent(prescriptionId)}`}
+          >
+            {messages.reviewOpenSafety}
+          </Link>
+        </Card>
       ) : null}
       {imageUrl ? (
         <details className="review-prescription-image">
@@ -611,6 +646,7 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
                       <select
                         aria-invalid={Boolean(issue)}
                         className="field__control"
+                        disabled={!editing}
                         id={`${item.item_id}-${field}`}
                         onChange={(event) =>
                           updateField(
@@ -630,6 +666,7 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
                       <input
                         aria-invalid={Boolean(issue)}
                         className="field__control"
+                        readOnly={!editing}
                         id={`${item.item_id}-${field}`}
                         inputMode={
                           field === "duration_days" ? "numeric" : undefined
@@ -647,7 +684,9 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
                     )}
                   </label>
                   <Button
-                    disabled={speaking || saving || listeningField !== null}
+                    disabled={
+                      !editing || speaking || saving || listeningField !== null
+                    }
                     onClick={() => void listenToField(item.item_id, field)}
                     variant="secondary"
                   >
@@ -691,43 +730,6 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
           </Card>
         );
       })}
-
-      {safetyStatus !== "stale" ? (
-        <Card className="review-safety-panel" id="safety-check-panel">
-          <h2>{messages.reviewSafetyStageTitle}</h2>
-          <p>{messages.reviewSafetyStageDescription}</p>
-          <p>
-            {safetyStatus === "checked"
-              ? messages.reviewSafetyChecked
-              : messages.safetyNotChecked}
-          </p>
-          <h3>{messages.reviewSafetyChecksTitle}</h3>
-          <ul>
-            {[
-              messages.reviewSafetyPrescriptionInfo,
-              messages.reviewSafetyDoseTiming,
-              messages.reviewSafetyPossibleIssues,
-            ].map((label) => (
-              <li key={label}>
-                <span>{label}</span>
-                <strong>
-                  {safetyStatus === "checked"
-                    ? messages.reviewSafetyCheckComplete
-                    : messages.reviewSafetyCheckNeeded}
-                </strong>
-              </li>
-            ))}
-          </ul>
-          <p>{messages.profileDisclaimer}</p>
-          <Button
-            disabled={saving || speaking}
-            onClick={() => void recheckSafety()}
-            variant="secondary"
-          >
-            {saving ? messages.processing : messages.reviewRecheckSafety}
-          </Button>
-        </Card>
-      ) : null}
 
       {safetyStatus !== "stale" &&
         warnings.map((warning) => {
@@ -789,13 +791,23 @@ export function ReviewClient({ prescriptionId }: { prescriptionId: string }) {
           {messages.reviewInformationNotice}
         </StatusBanner>
         <Button
+          disabled={saving || speaking}
+          onClick={() => setEditing((current) => !current)}
+          variant="secondary"
+        >
+          {editing ? messages.reviewDoneEditing : messages.reviewEditFields}
+        </Button>
+        <Button
           disabled={speaking || saving}
           onClick={() => void readReviewAloud()}
           variant="secondary"
         >
           {speaking ? messages.speaking : messages.reviewReadAloud}
         </Button>
-        <Button disabled={!canConfirm} onClick={() => void confirm()}>
+        <Button
+          disabled={editing || !canConfirm}
+          onClick={() => void confirm()}
+        >
           {messages.confirm}
         </Button>
         <Button

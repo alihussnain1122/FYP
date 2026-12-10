@@ -51,6 +51,9 @@ try {
         "tests/e2e/pwa-production.spec.ts",
         "tests/e2e/phase3-review-alarms.spec.ts",
         "--project=chromium-desktop",
+        "--project=chromium-mobile",
+        "--project=webkit-desktop",
+        "--project=webkit-mobile",
         "--workers=1",
       ],
       {
