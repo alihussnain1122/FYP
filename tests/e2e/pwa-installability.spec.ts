@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("the app shell meets install and offline-cache prerequisites", async ({
   page,
-}) => {
+}, testInfo) => {
+  test.skip(
+    process.platform === "win32" && testInfo.project.name.startsWith("webkit"),
+    "Windows Playwright WebKit does not reliably register or reload a service worker in this local harness; verify the installed PWA and offline shell on real iPhone Safari.",
+  );
   await page.goto("/");
 
   const manifestResponse = await page.request.get("/manifest.webmanifest");
