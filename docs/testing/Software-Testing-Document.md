@@ -84,16 +84,16 @@ Requirement IDs with no automated test are identified in `docs/TRACEABILITY.md` 
 
 ## Executed automated results
 
-| Command                           | Result                                                                                                                                                           |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run lint`                    | Latest focused rerun pending final validation.                                                                                                                   |
-| `npm run typecheck`               | Latest focused rerun pending final validation.                                                                                                                   |
-| `npm test`                        | Latest focused rerun pending final validation.                                                                                                                   |
-| `npm run verify`                  | Pending final validation.                                                                                                                                        |
-| `npm run test:e2e`                | Latest full suite: 179 passed, 19 failed, 30 skipped; focused remediations reduced the remaining suite issues. Focused accessibility and network re-runs passed. |
-| `npm run test:e2e:production-pwa` | Latest production harness: 10 passed and 10 failed; Chromium alarm and PWA paths are mixed, and WebKit alarm/PWA cases need physical browser follow-up.          |
-| `npm run audit`                   | Passed: 0 vulnerabilities.                                                                                                                                       |
-| `npm run check:first-route-size`  | Passed: 133,302 bytes gzip (130.2 KiB), below the 170 KiB gate.                                                                                                  |
+| Command                           | Result                                                                                                                                                                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`                    | Latest focused rerun pending final validation.                                                                                                                                                                                                        |
+| `npm run typecheck`               | Latest focused rerun pending final validation.                                                                                                                                                                                                        |
+| `npm test`                        | Latest focused rerun pending final validation.                                                                                                                                                                                                        |
+| `npm run verify`                  | Pending final validation.                                                                                                                                                                                                                             |
+| `npm run test:e2e`                | Latest complete local run: 171 passed, 23 failed, 34 skipped. Chromium desktop 48 passed/4 failed/5 skipped; Chromium mobile 48 passed/1 failed/8 skipped; WebKit desktop 37 passed/9 failed/11 skipped; WebKit mobile 38 passed/9 failed/10 skipped. |
+| `npm run test:e2e:production-pwa` | Latest production harness: 10 passed and 10 failed; Chromium alarm and PWA paths are mixed, and WebKit alarm/PWA cases need physical browser follow-up.                                                                                               |
+| `npm run audit`                   | Passed: 0 vulnerabilities.                                                                                                                                                                                                                            |
+| `npm run check:first-route-size`  | Passed: 133,302 bytes gzip (130.2 KiB), below the 170 KiB gate.                                                                                                                                                                                       |
 
 All test records below are from local working-tree runs based on base revision `3c941a0`. The Phase 5 changes are uncommitted and therefore have no commit hash; record the final commit hash and CI run links before release evidence is approved.
 
